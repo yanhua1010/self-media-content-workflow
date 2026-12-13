@@ -1,4 +1,4 @@
 interface:
   display_name: "平台文案"
-  short_description: "为 X、小红书、公众号和短视频生成平台原生稿件与发布字段"
+  short_description: "为 X、小红书、公众号、短视频、YouTube、TikTok 和 Instagram 生成平台原生稿件与发布字段"
   default_prompt: "使用 $self-media-platform-copywriting 把这个母题写成指定平台的原生内容。"

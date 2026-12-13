@@ -1,6 +1,6 @@
 ---
 name: self-media-short-video
-description: 把已确认的母题或文案转成可直接拍摄、录屏或交给视频工具制作的视频方案，也支持在用户确认肖像与声音权利并完成平台手动上传后制作数字人视频，以及用合成配音和 AI 绘制画面制作无真人出镜的动画解说视频（科普、历史、品牌故事）。用于视频号、抖音、小红书视频、YouTube 横屏视频和 Shorts 的口播稿、前 3 秒钩子、分镜、字幕、录屏清单、封面、话题、配乐与授权、数字人或动画制片包、横竖屏多平台版本和发布文案。
+description: 把已确认的母题或文案转成可直接拍摄、录屏或交给视频工具制作的视频方案，也支持在用户确认肖像与声音权利并完成平台手动上传后制作数字人视频，以及用合成配音和 AI 绘制画面制作无真人出镜的动画解说视频（科普、历史、品牌故事）。用于视频号、抖音、小红书视频、YouTube 横屏视频和 Shorts、TikTok 和 Instagram Reels 的口播稿、前 3 秒钩子、分镜、字幕、录屏清单、封面、话题、配乐与授权、数字人或动画制片包、横竖屏多平台版本和发布文案。
 ---
 
 # 短视频与视频制片
@@ -32,7 +32,7 @@ description: 把已确认的母题或文案转成可直接拍摄、录屏或交�
 
 ## 多平台版本
 
-成片要发往多个平台时，先确定主版本（YouTube 通常是 16:9，竖屏平台通常是 9:16），再按 [video-platform-versions.md](references/video-platform-versions.md) 派生其他版本：横屏转竖屏（原生重排或横转竖包装）、烧录字幕或 SRT、各平台封面、AI 标识和配乐署名。用 [video-release-matrix-template.md](assets/video-release-matrix-template.md) 记录每个版本和发布字段。
+成片要发往多个平台时，先确定主版本（YouTube 通常是 16:9，竖屏平台通常是 9:16），再按 [video-platform-versions.md](references/video-platform-versions.md) 派生其他版本：横屏转竖屏（原生重排或横转竖包装）、烧录字幕或 SRT、各平台封面、AI 标识和配乐署名。用 [video-release-matrix-template.md](assets/video-release-matrix-template.md) 记录每个版本和发布字段。TikTok 和 Instagram Reels 可共用一个无水印竖屏成片，钩子放在前 1 到 2 秒，两边分别写描述、话题和封面文字；面向英文观众时字幕和屏幕文字按平台文案模块的英文受众规范写。
 
 ## 结构
 

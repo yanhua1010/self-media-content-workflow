@@ -1,6 +1,6 @@
 ---
 name: self-media-platform-copywriting
-description: 将已确认的母题、证据和创作简报写成平台原生内容。用于 X 短帖、长帖或线程，小红书图文，Reddit 回复或发帖，微信公众号文章，视频号、抖音或小红书视频发布文案，YouTube 标题、描述、章节、标签和缩略图方案，以及同一母题的多平台适配。强调各平台独立设计标题、开头、证据顺序、结构和行动，不做机械缩写或共享正文式的一稿多发。
+description: 将已确认的母题、证据和创作简报写成平台原生内容。用于 X 短帖、长帖或线程，小红书图文，Reddit 回复或发帖，微信公众号文章，视频号、抖音或小红书视频发布文案，YouTube 标题、描述、章节、标签和缩略图方案，TikTok 视频与 Instagram Reels、轮播和单图帖子，面向英文观众的写作、独立产品账号的真实演示与 UTM 链接，以及同一母题的多平台适配。强调各平台独立设计标题、开头、证据顺序、结构和行动，不做机械缩写或共享正文式的一稿多发。
 ---
 
 # 平台文案
@@ -31,8 +31,14 @@ description: 将已确认的母题、证据和创作简报写成平台原生内�
 - 微信公众号：[wechat.md](references/wechat.md)
 - 视频号、抖音和小红书视频：[short-video-platforms.md](references/short-video-platforms.md)
 - YouTube：[youtube.md](references/youtube.md)
+- TikTok：[tiktok.md](references/tiktok.md)
+- Instagram（Reels、轮播、单图帖子）：[instagram.md](references/instagram.md)
+- 英文受众（X、TikTok、Instagram、YouTube 面向英文观众时）：[english-audience.md](references/english-audience.md)
+- 产品型账号（独立 SaaS、工具站，带链接回站）：[product-led.md](references/product-led.md)
 - 视觉风格库：[visual-styles.md](references/visual-styles.md)
 - 合规：[compliance.md](references/compliance.md)
+
+目标受众是英文用户时，在平台规范之外同时读取英文受众规范；账号目标是把观众带到自己的产品或网站时，同时读取产品型账号规范。
 
 平台字符、图片尺寸、标题长度和标签限制可能变化。需要精确值时，以当前官方说明或发布界面为准，不把历史经验写成永久规则。
 
@@ -67,7 +73,7 @@ description: 将已确认的母题、证据和创作简报写成平台原生内�
 
 标题确认后再交付：
 
-- 摘要、标签、首评、链接或合集等适用字段。
+- 摘要、标签、首评、链接或合集等适用字段。指向自己网站的链接按 [product-led.md](references/product-led.md) 加 UTM。
 - 从 [visual-styles.md](references/visual-styles.md) 推荐 2 到 3 套配图风格并等待用户选择，账号已有稳定偏好时默认沿用。
 - 封面文字、视觉需求和最终素材映射。
 - 需要人工核对的事实。
