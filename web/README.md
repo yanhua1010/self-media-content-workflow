@@ -12,6 +12,8 @@
 | 合规 | [compliance.md](../skills/self-media-platform-copywriting/references/compliance.md) |
 | 账号声音、平台原生度自查 | [quality-gates.md](../skills/self-media-content-workflow/references/quality-gates.md) |
 
+界面是产品后台式布局：左侧导航（新建文案、历史记录、设置）、顶部状态栏（当前模型、生成进度、口令状态）、主工作区按 01 素材 → 02 平台 → 03 方向 → 04 结果 排列。结果区可在“标签”和“分栏”之间切换，每个平台单独显示字数、token、状态，并可复制、重写、停止。历史记录只存在浏览器 localStorage（最多 30 条）。支持浅色 / 深色 / 跟随系统，窄屏时侧边栏折叠为抽屉。截图见 [_screenshots/](_screenshots/)。
+
 不做：公众号草稿推送、竞品抓取、配图、文件交付。
 
 ## 结构
@@ -23,8 +25,8 @@ web/                         ← 部署根目录
 ├── public/                  纯静态前端，无构建
 │   ├── index.html
 │   ├── style.css
-│   ├── app.js               页面逻辑
-│   └── lib.js               纯函数：方向解析、Markdown 渲染、SSE 读取
+│   ├── app.js               页面逻辑：新建文案 / 历史记录 / 设置三个视图（hash 路由）
+│   └── lib.js               纯函数：方向解析、Markdown 渲染、SSE 读取、历史记录
 ├── agents/                  Makers Agents（文件即路由）
 │   ├── angles.ts            POST /angles  出 3 个方向（SSE）
 │   ├── draft.ts             POST /draft   写单个平台正文（SSE），前端每个平台发一次

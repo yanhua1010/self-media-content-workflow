@@ -3,80 +3,159 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>自媒体文案工作台</title>
+  <title>文案工作台 · Self Media</title>
   <meta name="description" content="输入选题或素材，先选方向，再并行生成 X、小红书、公众号的平台原生文案。">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%236366f1'/%3E%3Ctext x='16' y='22' font-size='17' text-anchor='middle' fill='white' font-family='sans-serif'%3E文%3C/text%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2318181b'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif'%3E文%3C/text%3E%3C/svg%3E">
+  <script>
+    // 在首屏渲染前应用主题，避免暗色模式闪白
+    (function () {
+      var p = localStorage.getItem('studio_theme') || 'system';
+      var d = p === 'dark' || (p === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = d ? 'dark' : 'light';
+    })();
+  </script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="top">
-    <div class="top-in">
-      <div class="logo">文</div>
-      <div class="brand"><b>自媒体文案工作台</b><span>self-media skills · EdgeOne Makers Agents</span></div>
-      <div class="spacer"></div>
-      <span class="badge" id="model" hidden></span>
-      <button class="btn sm" id="lock-open" title="更换访问口令">口令</button>
+<div class="app" id="app">
+  <aside class="sidebar" aria-label="导航">
+    <div class="product"><span class="mark">文</span><b>Self Media Studio</b></div>
+    <a class="nav-item" id="nav-new" data-view="new" href="#/new">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新建文案
+    </a>
+    <a class="nav-item" data-view="history" href="#/history">
+      <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>历史记录<span class="count" id="history-count"></span>
+    </a>
+    <a class="nav-item" data-view="settings" href="#/settings">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>设置
+    </a>
+    <div class="sidebar-foot">
+      <span>规则来自 self-media Skills</span>
+      <a href="https://github.com/yanhua1010/self-media-content-workflow" target="_blank" rel="noopener">GitHub 仓库 ↗</a>
     </div>
-  </header>
+  </aside>
+  <div class="scrim" id="scrim"></div>
 
-  <main>
-    <nav class="steps" aria-label="步骤">
-      <span><em>1</em>素材</span>
-      <span><em>2</em>选方向</span>
-      <span><em>3</em>各平台正文</span>
-    </nav>
+  <div class="main">
+    <header class="topbar">
+      <button class="menu-btn" id="menu" aria-label="打开导航"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <span class="crumb" id="crumb"></span>
+      <span class="grow"></span>
+      <span class="status busy" id="st-activity" hidden></span>
+      <span class="status model" id="st-model"></span>
+      <button class="status" id="st-access" title="访问口令"></button>
+    </header>
 
-    <section class="card" id="step1">
-      <h2>选题或素材</h2>
-      <p class="sub">一句话选题、一段笔记、一篇草稿都行。只会用你给的事实，缺的地方会标成【待补】。</p>
-      <textarea id="material" maxlength="8000" placeholder="例如：我用 Claude Code 加一套开源 Skills，把自媒体从选题到多平台文案的流程跑通了。以前一个选题要写一下午，现在 20 分钟出三个平台的初稿，但发之前还是要自己改一遍……"></textarea>
-      <div class="counter" id="count">0 / 8000</div>
-      <div class="field-label">目标平台</div>
-      <div class="chips">
-        <button class="chip" data-p="x" aria-pressed="true"><span class="dot"></span>X</button>
-        <button class="chip" data-p="xiaohongshu" aria-pressed="true"><span class="dot"></span>小红书</button>
-        <button class="chip" data-p="wechat" aria-pressed="true"><span class="dot"></span>公众号</button>
-      </div>
-      <div class="field-label">补充要求（可选）</div>
-      <input type="text" id="note" maxlength="600" placeholder="受众、语气、不能写的内容、商业合作……">
-      <div class="row" style="margin-top:16px">
-        <button class="btn primary" id="gen-angles">生成 3 个方向 <span class="kbd">⌘↵</span></button>
-      </div>
-    </section>
-
-    <section class="card" id="step2" hidden>
-      <div class="row" style="justify-content:space-between;align-items:flex-start">
+    <!-- 新建文案 -->
+    <div class="content" id="view-new">
+      <div class="page-head">
         <div>
-          <h2>先选一个方向</h2>
-          <p class="sub">确认关口：方向定了再写正文，避免三个平台一起跑偏。</p>
+          <h1>新建文案</h1>
+          <p>选题或素材 → 选平台 → 确认方向 → 各平台原生正文。只使用你给的事实，缺的地方标为【待补】。</p>
         </div>
-        <button class="btn sm" id="regen">换一批</button>
       </div>
-      <div class="angles" id="angles"></div>
-      <div class="err-box" id="angles-err" hidden></div>
-      <div class="confirm" id="confirm" hidden>
-        <input type="text" id="tweak" maxlength="300" placeholder="想微调这个方向？比如“语气再克制一点”“重点讲失败的部分”（可选）">
-        <div class="row"><button class="btn primary" id="go">按这个方向写各平台正文</button></div>
+
+      <div class="panel">
+        <div class="section">
+          <div class="section-head"><span class="step-no">01</span><h2>选题或素材</h2><span class="hint">一句话选题、笔记、草稿都可以</span></div>
+          <div class="field-row">
+            <label class="field">
+              <textarea id="material" maxlength="8000" placeholder="例如：这周把本地写稿流程搬到了网页上，踩了一个部署根目录的坑……"></textarea>
+              <span class="field-meta"><span>⌘ / Ctrl + Enter 生成方向</span><span id="count">0 / 8000</span></span>
+            </label>
+            <label class="field">
+              <span class="field-label">补充要求（可选）</span>
+              <input type="text" id="note" maxlength="600" placeholder="受众、语气、不能写的内容、商业合作">
+            </label>
+          </div>
+        </div>
+        <div class="section">
+          <div class="section-head"><span class="step-no">02</span><h2>目标平台</h2><span class="hint">可多选，每个平台单独设计标题、开头和结构</span></div>
+          <div class="platforms">
+            <label class="plat"><input type="checkbox" id="plat-x" checked><span><b><span class="pdot x"></span>X</b><small>短帖或线程，第一屏立住判断</small></span></label>
+            <label class="plat"><input type="checkbox" id="plat-xiaohongshu" checked><span><b><span class="pdot xiaohongshu"></span>小红书</b><small>图文 6–9 页，每页一个信息任务</small></span></label>
+            <label class="plat"><input type="checkbox" id="plat-wechat" checked><span><b><span class="pdot wechat"></span>公众号</b><small>长文，小标题表达结论</small></span></label>
+          </div>
+          <div class="actions">
+            <span class="note">方向确认前不会写正文</span>
+            <button class="btn primary" id="gen">生成方向 <span class="kbd">⌘↵</span></button>
+          </div>
+        </div>
       </div>
-    </section>
 
-    <section id="step3" hidden>
-      <div class="results" id="results"></div>
-    </section>
+      <div class="panel" id="sec-angles">
+        <div class="section">
+          <div class="section-head"><span class="step-no">03</span><h2>选择方向</h2><span class="hint" id="angles-hint"></span>
+            <span class="right"><button class="btn sm" id="regen" hidden>换一批</button></span>
+          </div>
+          <div id="angles"></div>
+          <div class="alert" id="angles-err" hidden></div>
+          <div class="confirm-row" id="confirm" hidden>
+            <input type="text" id="tweak" maxlength="300" placeholder="微调这个方向（可选），例如：重点讲失败的部分，语气更克制">
+            <button class="btn primary" id="go">写各平台正文</button>
+          </div>
+        </div>
+      </div>
 
-    <p class="foot">文案规则来自开源 Skills 包 <a href="https://github.com/yanhua1010/self-media-content-workflow" target="_blank" rel="noopener">self-media-content-workflow</a>，生成结果仅为初稿，发布前请人工核对事实。</p>
-  </main>
+      <div class="panel" id="sec-results">
+        <div class="section" style="padding-bottom:12px">
+          <div class="section-head" style="margin-bottom:0"><span class="step-no">04</span><h2>各平台正文</h2><span class="hint">并行生成，可单独停止或重写</span>
+            <span class="right" id="results-tools" hidden>
+              <span class="seg layout" id="layout"><button data-layout="tabs">标签</button><button data-layout="split">分栏</button></span>
+            </span>
+          </div>
+        </div>
+        <div id="results"></div>
+      </div>
+    </div>
 
-  <div class="mask" id="lock" hidden>
-    <form class="modal" id="lock-form">
-      <h2>输入访问口令</h2>
-      <p id="lock-msg">部署者设置了访问口令，避免模型额度被别人刷掉。</p>
-      <input type="password" id="lock-input" autocomplete="current-password" placeholder="访问口令">
-      <button class="btn primary" id="lock-btn" type="submit">进入工作台</button>
-    </form>
+    <!-- 历史记录 -->
+    <div class="content" id="view-history" hidden>
+      <div class="page-head">
+        <div><h1>历史记录</h1><p>只保存在当前浏览器（localStorage），最多 30 条，不会上传。</p></div>
+        <button class="btn sm" id="history-clear" hidden>清空</button>
+      </div>
+      <div class="panel" id="history-body"></div>
+    </div>
+
+    <!-- 设置 -->
+    <div class="content" id="view-settings" hidden>
+      <div class="page-head"><div><h1>设置</h1><p>这些设置只影响当前浏览器。</p></div></div>
+      <div class="panel">
+        <div class="settings-row">
+          <div><h3>访问口令</h3><p>部署者在环境变量 ACCESS_CODE 里设置。口令保存在本机，用于调用生成接口。</p></div>
+          <div class="ctl"><div class="inline"><span class="kv" id="set-code-state"></span></div>
+            <div class="inline"><button class="btn sm" id="set-code-change">更换口令</button><button class="btn sm ghost danger" id="set-code-clear">清除</button></div></div>
+        </div>
+        <div class="settings-row">
+          <div><h3>外观</h3><p>跟随系统，或固定浅色 / 深色。</p></div>
+          <div class="ctl"><select id="theme" style="max-width:200px"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></div>
+        </div>
+        <div class="settings-row">
+          <div><h3>模型</h3><p>由服务端环境变量决定：优先 Makers AI Gateway，其次自带 Key。</p></div>
+          <div class="ctl"><span class="kv" id="set-model"></span></div>
+        </div>
+        <div class="settings-row">
+          <div><h3>本地数据</h3><p>历史记录、输入草稿和口令都只存在浏览器里。</p></div>
+          <div class="ctl"><span class="kv" id="set-history"></span></div>
+        </div>
+      </div>
+    </div>
   </div>
-  <div class="toast" id="toast" hidden></div>
+</div>
 
-  <script type="module" src="app.js"></script>
+<div class="overlay" id="lock" hidden>
+  <form class="dialog" id="lock-form" role="dialog" aria-labelledby="lock-title">
+    <header><h2 id="lock-title">输入访问口令</h2><p>部署者设置了访问口令，避免模型额度被他人消耗。</p></header>
+    <div class="body">
+      <input type="password" id="lock-input" autocomplete="current-password" placeholder="访问口令">
+      <div class="msg" id="lock-msg"></div>
+    </div>
+    <footer><button type="button" class="btn" id="lock-cancel">稍后</button><button class="btn primary" id="lock-submit" type="submit">验证</button></footer>
+  </form>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script type="module" src="app.js"></script>
 </body>
 </html>

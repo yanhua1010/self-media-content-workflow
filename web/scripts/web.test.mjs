@@ -66,3 +66,14 @@ test('输入校验与模型选择', () => {
   assert.equal(resolveModel({ DEEPSEEK_API_KEY: 'k' }).provider, 'deepseek');
   assert.throws(() => resolveModel({}), /缺少模型配置/);
 });
+
+test('历史记录去重、置顶、限量', async () => {
+  const { upsertHistory } = await import('../public/lib.js');
+  let list = [];
+  list = upsertHistory(list, { id: 'a', v: 1 });
+  list = upsertHistory(list, { id: 'b' });
+  list = upsertHistory(list, { id: 'a', v: 2 });
+  assert.deepEqual(list.map((r) => r.id), ['a', 'b']);
+  assert.equal(list[0].v, 2);
+  assert.equal(upsertHistory(Array.from({ length: 40 }, (_, i) => ({ id: String(i) })), { id: 'x' }, 30).length, 30);
+});

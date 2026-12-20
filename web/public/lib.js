@@ -118,3 +118,18 @@ export async function readSSE(response, onEvent) {
   if (sawDone) reader.cancel().catch(() => {});
   return sawDone;
 }
+
+// 历史记录：只存在浏览器 localStorage。按 id 去重，新记录置顶，最多保留 max 条。
+export function upsertHistory(list, record, max = 30) {
+  const rest = (Array.isArray(list) ? list : []).filter((r) => r && r.id !== record.id);
+  return [record, ...rest].slice(0, max);
+}
+
+export function formatTime(ts, now = Date.now()) {
+  const d = new Date(ts);
+  const pad = (n) => String(n).padStart(2, '0');
+  const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const today = new Date(now);
+  if (d.toDateString() === today.toDateString()) return `今天 ${hm}`;
+  return `${d.getMonth() + 1}-${pad(d.getDate())} ${hm}`;
+}
