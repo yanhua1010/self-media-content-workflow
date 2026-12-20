@@ -6,11 +6,11 @@
 
 ## macOS 安装与一次性登录
 
-SAU 要求 Python `>=3.10,<3.13`；官方安装说明推荐 `uv`、虚拟环境、可编辑安装和 Patchright Chromium。目标安装目录为 `/Users/xiademacbookpro/tools/social-auto-upload`，在有网络及该目录写权限的本机终端执行：
+SAU 要求 Python `>=3.10,<3.13`；官方安装说明推荐 `uv`、虚拟环境、可编辑安装和 Patchright Chromium。目标安装目录为 `~/tools/social-auto-upload`，在有网络及该目录写权限的本机终端执行：
 
 ```bash
-git clone https://github.com/dreammis/social-auto-upload /Users/xiademacbookpro/tools/social-auto-upload
-cd /Users/xiademacbookpro/tools/social-auto-upload
+git clone https://github.com/dreammis/social-auto-upload ~/tools/social-auto-upload
+cd ~/tools/social-auto-upload
 uv venv --python 3.12
 source .venv/bin/activate
 uv pip install -e .
@@ -50,7 +50,7 @@ SAU 小红书视频标签最多 10 个。视频号还提供 `--short-title`。�
 
 ```bash
 node skills/self-media-video-publisher/scripts/publish.mjs --episode /path/to/episode --platforms douyin,weixin,xhs,youtube --dry-run
-node skills/self-media-video-publisher/scripts/publish.mjs --episode /path/to/episode --platforms weixin,youtube --mode draft --sau /Users/xiademacbookpro/tools/social-auto-upload/.venv/bin/sau
+node skills/self-media-video-publisher/scripts/publish.mjs --episode /path/to/episode --platforms weixin,youtube --mode draft --sau ~/tools/social-auto-upload/.venv/bin/sau
 ```
 
 脚本对每个平台分别显示计划并询问 `确认执行？(y/N)`；`--yes` 表示用户已对所列每个平台及该视频授权。成功后只回填 SAU 返回成功，不把它当作平台后台核验通过。
