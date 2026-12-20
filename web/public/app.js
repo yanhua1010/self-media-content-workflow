@@ -157,7 +157,7 @@ async function saveContent(p) {
       angle: angle?.fields?.['标题方向'] || angle?.raw?.slice(0, 300) || null, material: job.material, idea_id: job.idea?.id || null, source: 'studio',
     } } });
   } catch (err) {
-    if (!handleAuthError(err)) toast(`内容库保存失败：${err.message}`);
+    throw Object.assign(new Error(`内容库保存失败：${err.message}`), { status: err.status });
   }
 }
 async function markIdeaUsed(job) {
@@ -370,13 +370,15 @@ async function runDraft(p) {
       else if (ev.type === 'error_message') throw new Error(ev.content);
     });
     if (!ok) throw new Error('连接中断，请点“重写”');
+    if (!r.text.trim()) throw new Error('模型没有返回正文，请检查模型设置后重试');
+    if (state.job !== job || job.runs[p] !== r) return;
+    await saveContent(p);
     r.status = 'ok';
-    saveContent(p);
   } catch (err) {
-    if (err.name === 'AbortError') r.status = 'stop';
+    if (ctrl.signal.aborted || err.name === 'AbortError') r.status = 'stop';
     else { r.status = 'err'; r.error = err.message; handleAuthError(err); }
   }
-  if (state.job !== job) return;
+  if (state.job !== job || state.ctrls[p] !== ctrl) return;
   delete state.ctrls[p];
   paint(p);
   renderTopbar();
