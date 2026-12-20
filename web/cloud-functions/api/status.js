@@ -1,0 +1,11 @@
+// /api/status —— 各项服务是否已配置。只返回布尔值和类型，不返回任何密钥。
+import { handler } from '../_lib/http.js';
+import { storageKind } from '../_lib/store.js';
+
+export const onRequestGet = handler(async ({ env }) => ({
+  storage: storageKind(env),
+  model: env.AI_GATEWAY_API_KEY && env.AI_GATEWAY_BASE_URL ? 'makers-gateway' : env.DEEPSEEK_API_KEY ? 'deepseek' : 'none',
+  model_name: env.AI_GATEWAY_MODEL || (env.AI_GATEWAY_API_KEY ? '@makers/deepseek-v4-flash' : env.DEEPSEEK_API_KEY ? (env.DEEPSEEK_MODEL || 'deepseek-chat') : null),
+  x_api: !!env.X_BEARER_TOKEN,
+  aisa: env.AISA_API_KEY ? 'discontinued' : 'not_configured',
+}), { store: false });

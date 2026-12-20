@@ -56,6 +56,8 @@ function pick(mod, method) {
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const env = loadEnv(); // 每次请求重读，改 .env 不用重启
+  // 没有绑定 Makers PostgreSQL 时，本地用 JSON 文件替身（已在 .gitignore 里忽略 .data/）
+  if (!env.MY_PG_URL && !env.LOCAL_STORE_FILE) env.LOCAL_STORE_FILE = join(ROOT, '.data', 'store.json');
   try {
     // 1) agents/<name>.ts → POST /<name>
     const agentFile = join(ROOT, 'agents', `${url.pathname.slice(1)}.ts`);
@@ -80,7 +82,7 @@ const server = createServer(async (req, res) => {
 
     // 2) cloud-functions/<path>.js → /<path>
     const fnFile = join(ROOT, 'cloud-functions', `${url.pathname.slice(1)}.js`);
-    if (/^\/[a-z0-9/_-]+$/.test(url.pathname) && existsSync(fnFile)) {
+    if (/^\/[a-z0-9/_-]+$/.test(url.pathname) && !url.pathname.includes('/_') && existsSync(fnFile)) {
       const mod = await import(pathToFileURL(fnFile).href);
       const handler = pick(mod, req.method);
       if (!handler) { res.writeHead(405); return res.end(); }

@@ -1,15 +1,22 @@
 import { PLATFORM_LIST, PLATFORM_GROUPS, PLATFORM_KEYS, DEFAULT_PLATFORMS } from './platforms.js';
 import { BRAND, LOGO_SVG } from './brand.js';
-import { PLATFORMS, parseAngles, renderMarkdown, extractSection, readSSE, escapeHtml, upsertHistory, formatTime } from './lib.js';
+import { PLATFORMS, parseAngles, renderMarkdown, extractSection, readSSE, escapeHtml, upsertHistory } from './lib.js';
+import { extractTitle } from './data.js';
+import { api, LS, getCode } from './api.js';
+import { $, $$, toast } from './ui.js';
+import * as dashboardView from './views/dashboard.js';
+import * as trendsView from './views/trends.js';
+import * as ideasView from './views/ideas.js';
+import * as libraryView from './views/library.js';
+import * as settingsView from './views/settings.js';
 
-const $ = (s, root = document) => root.querySelector(s);
-const $$ = (s, root = document) => [...root.querySelectorAll(s)];
-const LS = { code: 'studio_access_code', input: 'studio_input', history: 'studio_history', theme: 'studio_theme', layout: 'studio_layout' };
+const VIEWS = { dashboard: dashboardView, trends: trendsView, ideas: ideasView, new: null, library: libraryView, settings: settingsView };
+const CRUMBS = { dashboard: '看板', trends: '热点', ideas: '创意池', new: '新建文案', library: '内容库', settings: '设置' };
 const ORDER = PLATFORM_KEYS;
 const STATUS = { wait: ['排队中', ''], run: ['生成中', 'run'], ok: ['完成', 'ok'], err: ['失败', 'err'], stop: ['已停止', ''] };
 
 const state = {
-  view: 'new',
+  view: 'dashboard',
   model: null,
   anglesBusy: false,
   anglesCtrl: null,
@@ -20,27 +27,15 @@ const state = {
 };
 
 function newJob() {
-  return { id: crypto.randomUUID(), createdAt: Date.now(), material: '', note: '', platforms: [...DEFAULT_PLATFORMS], anglesText: '', angles: [], selected: -1, tweak: '', runs: {} };
+  return { id: crypto.randomUUID(), createdAt: Date.now(), material: '', note: '', platforms: [...DEFAULT_PLATFORMS], anglesText: '', angles: [], selected: -1, tweak: '', runs: {}, idea: null };
 }
 
-// ---------- 通用 ----------
-let toastTimer;
-function toast(msg) {
-  const el = $('#toast');
-  el.textContent = msg;
-  el.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, 1800);
-}
-
-function getCode() { return localStorage.getItem(LS.code) || ''; }
-
+// ---------- 本地任务记录（用于从内容库重新打开写作任务）----------
 function readHistory() {
   try { return JSON.parse(localStorage.getItem(LS.history) || '[]'); } catch { return []; }
 }
 function writeHistory(list) {
   localStorage.setItem(LS.history, JSON.stringify(list));
-  $('#history-count').textContent = list.length ? String(list.length) : '';
 }
 
 function saveJob() {
@@ -59,15 +54,12 @@ function applyTheme() {
   const pref = localStorage.getItem(LS.theme) || 'system';
   const dark = pref === 'dark' || (pref === 'system' && media.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  const sel = $('#theme');
-  if (sel) sel.value = pref;
 }
 media.addEventListener('change', applyTheme);
 
 // ---------- 顶栏状态 ----------
 function renderTopbar() {
-  const crumbs = { new: '新建文案', history: '历史记录', settings: '设置' };
-  $('#crumb').innerHTML = `<span class="root">工作台 / </span><b>${crumbs[state.view]}</b>`;
+  $('#crumb').innerHTML = `<span class="root">工作台 / </span><b>${CRUMBS[state.view]}</b>`;
 
   const m = $('#st-model');
   if (state.model) {
@@ -93,15 +85,72 @@ function renderTopbar() {
 
 // ---------- 路由 ----------
 function route() {
-  const v = (location.hash.replace(/^#\/?/, '') || 'new').split('?')[0];
-  state.view = ['new', 'history', 'settings'].includes(v) ? v : 'new';
-  for (const name of ['new', 'history', 'settings']) $(`#view-${name}`).hidden = name !== state.view;
+  const v = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('?')[0];
+  state.view = v in VIEWS ? v : 'dashboard';
+  for (const name of Object.keys(VIEWS)) $(`#view-${name}`).hidden = name !== state.view;
   $$('.nav-item[data-view]').forEach((el) => el.setAttribute('aria-current', el.dataset.view === state.view ? 'page' : 'false'));
   $('#app').classList.remove('nav-open');
-  if (state.view === 'history') renderHistory();
-  if (state.view === 'settings') renderSettings();
+  const view = VIEWS[state.view];
+  if (view) view.render($(`#view-${state.view}`), ctx);
+  else renderIdeaRef();
   renderTopbar();
   window.scrollTo(0, 0);
+}
+
+// 传给各视图的能力
+const ctx = {
+  onAuthError: (err) => handleAuthError(err),
+  openLock: (msg) => openLock(msg),
+  clearCode: () => { localStorage.removeItem(LS.code); renderTopbar(); toast('已清除口令'); },
+  applyTheme: () => applyTheme(),
+  openJob: (id) => openHistory(id),
+  writeFromIdea: (idea) => writeFromIdea(idea),
+};
+
+// ---------- 从创意池 / 热点开写 ----------
+function ideaMaterial(idea) {
+  return [idea.title, idea.summary, idea.url ? `来源：${idea.url}` : '', idea.note ? `我的角度：${idea.note}` : ''].filter(Boolean).join('\n');
+}
+function writeFromIdea(idea) {
+  stopAll();
+  state.anglesBusy = false;
+  state.job = { ...newJob(), material: ideaMaterial(idea), platforms: readInput().platforms.length ? readInput().platforms : [...DEFAULT_PLATFORMS], idea: { id: idea.id, title: idea.title, url: idea.url || null } };
+  fillInput(state.job);
+  renderAngles();
+  renderResults();
+  location.hash = '#/new';
+  if (state.view === 'new') route();
+  setTimeout(() => $('#material').focus(), 0);
+}
+function renderIdeaRef() {
+  const el = $('#idea-ref');
+  const idea = state.job.idea;
+  el.hidden = !idea;
+  if (idea) el.innerHTML = `<b>来自创意池</b><span>${escapeHtml(idea.title)}</span>${idea.url ? `<a href="${escapeHtml(idea.url)}" target="_blank" rel="noopener">原文 ↗</a>` : ''}<button class="btn sm ghost" data-act="unlink-idea">取消关联</button>`;
+}
+
+// 每个平台写完后存进内容库（草稿）。preserve：已标记发布的不会被覆盖发布信息。
+async function saveContent(p) {
+  const job = state.job;
+  const r = job.runs[p];
+  if (!r?.text) return;
+  const angle = job.angles[job.selected];
+  try {
+    await api('contents', { method: 'POST', body: { preserve: true, row: {
+      id: `${job.id}:${p}`, job_id: job.id, platform: p, title: extractTitle(r.text), body: r.text,
+      angle: angle?.fields?.['标题方向'] || angle?.raw?.slice(0, 300) || null, material: job.material, idea_id: job.idea?.id || null, source: 'studio',
+    } } });
+  } catch (err) {
+    if (!handleAuthError(err)) toast(`内容库保存失败：${err.message}`);
+  }
+}
+async function markIdeaUsed(job) {
+  if (!job.idea?.id) return;
+  try {
+    const { items } = await api('ideas');
+    const idea = items.find((i) => i.id === job.idea.id);
+    if (idea && idea.status !== 'used') await api('ideas', { method: 'POST', body: { ...idea, status: 'used' } });
+  } catch { /* 不影响写作 */ }
 }
 
 // ---------- 口令 ----------
@@ -128,7 +177,7 @@ async function submitLock(e) {
     closeLock();
     toast('已解锁');
     renderTopbar();
-    if (state.view === 'settings') renderSettings();
+    if (VIEWS[state.view]) { $(`#view-${state.view}`).dataset.loaded = ''; VIEWS[state.view].render($(`#view-${state.view}`), ctx); }
   } catch (err) {
     $('#lock-msg').textContent = err.message;
   } finally {
@@ -197,7 +246,7 @@ async function generateAngles() {
   localStorage.setItem(LS.input, JSON.stringify(input));
 
   stopAll();
-  state.job = { ...newJob(), ...input };
+  state.job = { ...newJob(), ...input, idea: state.job.idea };
   state.anglesBusy = true;
   state.anglesCtrl = new AbortController();
   renderAngles();
@@ -280,6 +329,7 @@ function startDrafts() {
   const order = ORDER.filter((p) => job.platforms.includes(p));
   order.forEach((p) => { job.runs[p] = { text: '', status: 'wait', usage: null, error: '', payload: { material: job.material, note: job.note, angle: angleText } }; });
   state.activeTab = order[0];
+  markIdeaUsed(job);
   renderResults();
   $('#sec-results').scrollIntoView({ behavior: 'smooth', block: 'start' });
   // 并行发起：每个平台一条独立的流。
@@ -304,6 +354,7 @@ async function runDraft(p) {
     });
     if (!ok) throw new Error('连接中断，请点“重写”');
     r.status = 'ok';
+    saveContent(p);
   } catch (err) {
     if (err.name === 'AbortError') r.status = 'stop';
     else { r.status = 'err'; r.error = err.message; handleAuthError(err); }
@@ -406,30 +457,10 @@ async function copy(text, label) {
   catch { toast('复制失败，请手动选择文本'); }
 }
 
-// ---------- 历史 ----------
-function renderHistory() {
-  const list = readHistory();
-  const box = $('#history-body');
-  $('#history-clear').hidden = !list.length;
-  if (!list.length) {
-    box.innerHTML = '<div class="section"><div class="empty">还没有记录。生成过的各平台正文会自动保存在这个浏览器里，不会上传到服务器。</div></div>';
-    return;
-  }
-  box.innerHTML = `<table class="table"><thead><tr><th>时间</th><th>选题 / 方向</th><th class="t-plat">平台</th><th></th></tr></thead><tbody>${list.map((j) => {
-    const angle = j.angles?.[j.selected]?.fields?.['标题方向'] || '（未选方向）';
-    const plats = Object.entries(j.runs || {}).map(([p, r]) => `<span><span class="pdot" style="background:${PLATFORMS[p]?.color}"></span>${PLATFORMS[p]?.label || p}${r.status === 'ok' ? '' : '·未完成'}</span>`).join('');
-    return `<tr data-id="${j.id}">
-      <td class="t-time">${formatTime(j.updatedAt || j.createdAt)}</td>
-      <td class="t-main"><b>${escapeHtml(angle)}</b><span>${escapeHtml(j.material.slice(0, 80))}</span></td>
-      <td class="t-plat">${plats}</td>
-      <td style="text-align:right"><button class="btn sm ghost danger" data-del="${j.id}">删除</button></td>
-    </tr>`;
-  }).join('')}</tbody></table>`;
-}
-
+// ---------- 重新打开写作任务 ----------
 function openHistory(id) {
   const rec = readHistory().find((r) => r.id === id);
-  if (!rec) return;
+  if (!rec) { toast('这个任务的方向和过程只保存在生成它的浏览器里，这里只能查看稿件'); return; }
   stopAll();
   state.anglesBusy = false;
   state.job = { ...newJob(), ...rec, runs: rec.runs || {} };
@@ -438,16 +469,6 @@ function openHistory(id) {
   renderResults();
   location.hash = '#/new';
   setTimeout(() => $('#sec-results').scrollIntoView({ block: 'start' }), 0);
-}
-
-// ---------- 设置 ----------
-function renderSettings() {
-  const code = getCode();
-  $('#set-code-state').textContent = code ? `已保存（${'•'.repeat(Math.min(code.length, 8))}）` : '未设置';
-  $('#set-code-clear').hidden = !code;
-  $('#set-model').textContent = state.model ? `${state.model.model}（${state.model.provider === 'makers-gateway' ? 'Makers AI Gateway' : '自带 DeepSeek Key'}）` : '首次生成后显示';
-  $('#set-history').textContent = `${readHistory().length} 条`;
-  applyTheme();
 }
 
 // ---------- 事件 ----------
@@ -462,6 +483,7 @@ function bind() {
       state.anglesBusy = false;
       state.job = newJob();
       fillInput({ material: '', note: '', platforms: [...DEFAULT_PLATFORMS] });
+      renderIdeaRef();
       renderAngles();
       renderResults();
       renderTopbar();
@@ -502,23 +524,10 @@ function bind() {
     if (btn.dataset.act === 'retry') runDraft(p);
   });
 
-  $('#history-body').addEventListener('click', (e) => {
-    const del = e.target.closest('[data-del]');
-    if (del) {
-      e.stopPropagation();
-      writeHistory(readHistory().filter((r) => r.id !== del.dataset.del));
-      renderHistory();
-      return;
-    }
-    const row = e.target.closest('tr[data-id]');
-    if (row) openHistory(row.dataset.id);
-  });
-  $('#history-clear').addEventListener('click', () => { writeHistory([]); renderHistory(); toast('已清空本地历史'); });
-
   $('#st-access').addEventListener('click', () => openLock());
-  $('#set-code-change').addEventListener('click', () => openLock());
-  $('#set-code-clear').addEventListener('click', () => { localStorage.removeItem(LS.code); renderSettings(); renderTopbar(); toast('已清除口令'); });
-  $('#theme').addEventListener('change', (e) => { localStorage.setItem(LS.theme, e.target.value); applyTheme(); });
+  $('#idea-ref').addEventListener('click', (e) => {
+    if (e.target.closest('[data-act=unlink-idea]')) { state.job.idea = null; renderIdeaRef(); }
+  });
 
   $('#lock-form').addEventListener('submit', submitLock);
   $('#lock-cancel').addEventListener('click', closeLock);

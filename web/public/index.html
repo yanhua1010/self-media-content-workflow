@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Wren · 自媒体工作台</title>
-  <meta name="description" content="输入选题或素材，先选方向，再并行生成 X、小红书、公众号的平台原生文案。">
+  <meta name="description" content="Wren 自媒体工作台：热点、创意池、11 个平台的原生文案、内容库和数据看板。">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2318181b'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif'%3E文%3C/text%3E%3C/svg%3E">
   <script>
     // 在首屏渲染前应用主题，避免暗色模式闪白
@@ -20,14 +20,24 @@
 <div class="app" id="app">
   <aside class="sidebar" aria-label="导航">
     <div class="product" data-brand></div>
+    <a class="nav-item" data-view="dashboard" href="#/dashboard">
+      <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>看板
+    </a>
+    <a class="nav-item" data-view="trends" href="#/trends">
+      <svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>热点
+    </a>
+    <a class="nav-item" data-view="ideas" href="#/ideas">
+      <svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/></svg>创意池<span class="count" id="ideas-count"></span>
+    </a>
     <a class="nav-item" id="nav-new" data-view="new" href="#/new">
       <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新建文案
     </a>
-    <a class="nav-item" data-view="history" href="#/history">
-      <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>历史记录<span class="count" id="history-count"></span>
+    <a class="nav-item" data-view="library" href="#/library">
+      <svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M4 9h16M9 9v11"/></svg>内容库
     </a>
+    <div class="nav-sep"></div>
     <a class="nav-item" data-view="settings" href="#/settings">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>设置
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>设置
     </a>
     <div class="sidebar-foot">
       <span>规则来自 self-media Skills</span>
@@ -47,7 +57,7 @@
     </header>
 
     <!-- 新建文案 -->
-    <div class="content" id="view-new">
+    <div class="content" id="view-new" hidden>
       <div class="page-head">
         <div>
           <h1>新建文案</h1>
@@ -55,6 +65,7 @@
         </div>
       </div>
 
+      <div class="banner subtle" id="idea-ref" hidden></div>
       <div class="panel">
         <div class="section">
           <div class="section-head"><span class="step-no">01</span><h2>选题或素材</h2><span class="hint">一句话选题、笔记、草稿都可以</span></div>
@@ -105,38 +116,11 @@
       </div>
     </div>
 
-    <!-- 历史记录 -->
-    <div class="content" id="view-history" hidden>
-      <div class="page-head">
-        <div><h1>历史记录</h1><p>只保存在当前浏览器（localStorage），最多 30 条，不会上传。</p></div>
-        <button class="btn sm" id="history-clear" hidden>清空</button>
-      </div>
-      <div class="panel" id="history-body"></div>
-    </div>
-
-    <!-- 设置 -->
-    <div class="content" id="view-settings" hidden>
-      <div class="page-head"><div><h1>设置</h1><p>这些设置只影响当前浏览器。</p></div></div>
-      <div class="panel">
-        <div class="settings-row">
-          <div><h3>访问口令</h3><p>部署者在环境变量 ACCESS_CODE 里设置。口令保存在本机，用于调用生成接口。</p></div>
-          <div class="ctl"><div class="inline"><span class="kv" id="set-code-state"></span></div>
-            <div class="inline"><button class="btn sm" id="set-code-change">更换口令</button><button class="btn sm ghost danger" id="set-code-clear">清除</button></div></div>
-        </div>
-        <div class="settings-row">
-          <div><h3>外观</h3><p>跟随系统，或固定浅色 / 深色。</p></div>
-          <div class="ctl"><select id="theme" style="max-width:200px"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></div>
-        </div>
-        <div class="settings-row">
-          <div><h3>模型</h3><p>由服务端环境变量决定：优先 Makers AI Gateway，其次自带 Key。</p></div>
-          <div class="ctl"><span class="kv" id="set-model"></span></div>
-        </div>
-        <div class="settings-row">
-          <div><h3>本地数据</h3><p>历史记录、输入草稿和口令都只存在浏览器里。</p></div>
-          <div class="ctl"><span class="kv" id="set-history"></span></div>
-        </div>
-      </div>
-    </div>
+    <div class="content" id="view-dashboard" hidden></div>
+    <div class="content" id="view-trends" hidden></div>
+    <div class="content" id="view-ideas" hidden></div>
+    <div class="content" id="view-library" hidden></div>
+    <div class="content" id="view-settings" hidden></div>
   </div>
 </div>
 

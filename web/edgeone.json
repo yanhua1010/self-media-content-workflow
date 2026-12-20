@@ -6,7 +6,24 @@
   },
   "cloudFunctions": {
     "nodejs": {
-      "maxDuration": 10
+      "maxDuration": 30
     }
-  }
+  },
+  "integrations": {
+    "postgres": {
+      "migrations": "db/migrations"
+    }
+  },
+  "schedules": [
+    {
+      "name": "daily-trends",
+      "cron": "0 7 * * *",
+      "path": "/api/cron/trends",
+      "method": "POST",
+      "payload": {
+        "source": "schedule"
+      },
+      "timezone": "Asia/Shanghai"
+    }
+  ]
 }
