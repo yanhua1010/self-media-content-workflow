@@ -412,3 +412,8 @@ textarea { resize: vertical; line-height: 1.6; }
   .kpi b { font-size: 20px; }
 }
 .settings-row .ctl { align-content: start; }
+
+.trend-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.trend-check input { width: auto; height: auto; accent-color: var(--accent); }
+.idea-main { min-width: 0; overflow-wrap: anywhere; }
+.idea-meta { flex-wrap: wrap; }

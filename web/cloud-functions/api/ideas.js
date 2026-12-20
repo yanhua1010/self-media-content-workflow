@@ -7,6 +7,11 @@ export const onRequestPost = handler(async ({ request, db }) => {
   const b = await readJson(request);
   const title = str(b.title, 300)?.trim();
   if (!title) throw bad('缺少标题');
+  // 热点重复收藏时保留用户备注和归档状态。
+  if (b.trend_id && !b.id) {
+    const [existing] = await db.select('ideas', { eq: { id: `idea:${b.trend_id}` } });
+    if (existing) return { item: existing };
+  }
   const status = ['new', 'used', 'archived'].includes(b.status) ? b.status : 'new';
   const row = {
     id: str(b.id, 120) || (b.trend_id ? `idea:${b.trend_id}` : crypto.randomUUID()),

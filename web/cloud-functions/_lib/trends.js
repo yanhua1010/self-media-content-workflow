@@ -1,4 +1,3 @@
-// P3 半成品：适配器已实测（见 HANDOFF.md），尚未接入接口和页面；X 源依赖未写的 ./x.js。
 // 热点源：都是公开、免登录的接口。每个源独立超时、独立失败，失败只影响自己那一栏。
 const UA = 'Wren/0.2 (self-media workstation; +https://github.com/yanhua1010/self-media-content-workflow)';
 const TIMEOUT = 6000;
@@ -119,15 +118,6 @@ export const SOURCES = {
       return searchRecent(env.X_BEARER_TOKEN, settings.keywords || []);
     },
   },
-  weibo: {
-    label: '微博热搜',
-    async fetch() {
-      // 公开接口对服务器请求返回 403 / 跳转登录（2026-12 实测），暂不提供。
-      const e = new Error('微博热搜接口需要登录 Cookie，服务端无法稳定获取，暂不接入');
-      e.unconfigured = true;
-      throw e;
-    },
-  },
 };
 
 export function matchKeywords(item, keywords) {
@@ -146,7 +136,7 @@ export async function fetchTrends({ env = {}, settings = {}, only } = {}) {
   results.forEach((r, i) => {
     const key = enabled[i];
     if (r.status === 'fulfilled') {
-      const list = r.value.filter((x) => x.title).slice(0, 40).map((x) => ({ ...x, source: key, matched: matchKeywords(x, kws) }));
+      const list = r.value.filter((x) => x.title && /^https?:\/\//i.test(x.url)).slice(0, 40).map((x) => ({ ...x, source: key, matched: matchKeywords(x, kws) }));
       items.push(...list);
       sources.push({ key, label: SOURCES[key].label, ok: true, count: list.length });
     } else {

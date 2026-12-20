@@ -2,7 +2,7 @@
 import { handler, readJson, bad } from '../_lib/http.js';
 
 export const DEFAULT_SETTINGS = {
-  keywords: ['AI 工具', '出海', '独立开发', 'vibe coding', 'AI agent', 'indie hacker', 'SaaS', 'Claude', 'Cursor'],
+  keywords: ['AI 工具', '出海', '独立开发', 'vibe coding'],
   sources: { hackernews: true, github: true, producthunt: true, v2ex: true, zhihu: true, reddit: true, x: true },
   subreddits: ['SideProject', 'indiehackers', 'SaaS', 'ChatGPT'],
   x_handle: '',
@@ -11,7 +11,7 @@ export const DEFAULT_SETTINGS = {
 export async function readSettings(db) {
   const rows = await db.select('settings', {});
   const out = structuredClone(DEFAULT_SETTINGS);
-  for (const r of rows) if (r.key in out) out[r.key] = r.value;
+  for (const r of rows) if (Object.hasOwn(out, r.key)) out[r.key] = r.value;
   return out;
 }
 
@@ -21,7 +21,7 @@ export const onRequestPost = handler(async ({ request, db }) => {
   const body = await readJson(request);
   const rows = [];
   for (const [key, value] of Object.entries(body)) {
-    if (!(key in DEFAULT_SETTINGS)) throw bad(`未知设置：${key}`);
+    if (!(Object.hasOwn(DEFAULT_SETTINGS, key))) throw bad(`未知设置：${key}`);
     if (key === 'keywords' || key === 'subreddits') {
       if (!Array.isArray(value)) throw bad(`${key} 应为数组`);
       rows.push({ key, value: [...new Set(value.map((v) => String(v).trim()).filter(Boolean))].slice(0, 30) });
