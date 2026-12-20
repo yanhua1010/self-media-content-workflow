@@ -18,15 +18,25 @@ const WEB_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO_DIR = resolve(WEB_DIR, '..');
 const OUT_FILE = join(WEB_DIR, 'agents', '_skills.generated.ts');
 
-// key → 仓库内路径。只收录网页版用得到的部分：简报、平台文案、三个平台规范、合规、质量门。
+// key → 仓库内路径。skills/ 里已有的平台规范直接用原文；仓库暂缺的平台（微博、知乎、LinkedIn、Threads）
+// 用 web/platform-specs/ 下的补充规范，不改动 skills/。
 export const SOURCES = {
   brief: 'skills/self-media-content-brief/SKILL.md',
   copywriting: 'skills/self-media-platform-copywriting/SKILL.md',
   x: 'skills/self-media-platform-copywriting/references/x.md',
   xiaohongshu: 'skills/self-media-platform-copywriting/references/xiaohongshu.md',
   wechat: 'skills/self-media-platform-copywriting/references/wechat.md',
+  youtube: 'skills/self-media-platform-copywriting/references/youtube.md',
+  instagram: 'skills/self-media-platform-copywriting/references/instagram.md',
+  englishAudience: 'skills/self-media-platform-copywriting/references/english-audience.md',
+  shortVideoPlatforms: 'skills/self-media-platform-copywriting/references/short-video-platforms.md',
+  shortVideo: 'skills/self-media-short-video/SKILL.md',
   compliance: 'skills/self-media-platform-copywriting/references/compliance.md',
   qualityGates: 'skills/self-media-content-workflow/references/quality-gates.md',
+  weibo: 'web/platform-specs/weibo.md',
+  zhihu: 'web/platform-specs/zhihu.md',
+  linkedin: 'web/platform-specs/linkedin.md',
+  threads: 'web/platform-specs/threads.md',
 };
 
 function stripFrontmatter(text) {

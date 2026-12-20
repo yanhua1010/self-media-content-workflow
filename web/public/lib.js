@@ -1,10 +1,6 @@
 // 纯函数：解析方向卡片、渲染 Markdown、读取 SSE。浏览器和 node --test 共用。
 
-export const PLATFORMS = {
-  x: { label: 'X' },
-  xiaohongshu: { label: '小红书' },
-  wechat: { label: '公众号' },
-};
+export { PLATFORMS } from './platforms.js';
 
 const ANGLE_FIELDS = ['标题方向', '核心判断', '切入点', '平台分工', '待补证据'];
 

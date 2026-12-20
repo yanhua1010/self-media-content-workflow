@@ -1,16 +1,16 @@
 // 系统提示：直接拼接仓库 Skill 原文（见 _skills.generated.ts），保证网页版和本地 Agent 版守同一套规则。
 import { SKILLS } from './_skills.generated.ts';
+// 平台注册表与前端共用（esbuild 打包时会一起打进来）。
+import { PLATFORMS, isPlatformKey } from '../public/platforms.js';
 
-export const PLATFORMS = {
-  x: { label: 'X', skill: SKILLS.x },
-  xiaohongshu: { label: '小红书', skill: SKILLS.xiaohongshu },
-  wechat: { label: '公众号', skill: SKILLS.wechat },
-} as const;
+export { PLATFORMS, isPlatformKey };
+export type PlatformKey = string;
 
-export type PlatformKey = keyof typeof PLATFORMS;
-
-export function isPlatformKey(v: unknown): v is PlatformKey {
-  return typeof v === 'string' && Object.prototype.hasOwnProperty.call(PLATFORMS, v);
+function platformSpecs(platform: PlatformKey): string {
+  const p = PLATFORMS[platform];
+  return p.specs
+    .map((key: string) => section(`platform:${platform}:${key}`, (SKILLS as Record<string, string>)[key] || ''))
+    .join('\n\n');
 }
 
 export const LIMITS = { material: 8000, note: 600, angle: 1500 };
@@ -69,7 +69,7 @@ export function draftSystemPrompt(platform: PlatformKey): string {
   return [
     ROLE,
     section('self-media-platform-copywriting', SKILLS.copywriting),
-    section(`platform:${platform}`, p.skill),
+    platformSpecs(platform),
     section('compliance', SKILLS.compliance),
     section('quality-gates', SKILLS.qualityGates),
     [
@@ -86,11 +86,7 @@ export function draftSystemPrompt(platform: PlatformKey): string {
       '3. ……',
       '',
       '## 正文',
-      platform === 'x'
-        ? '（先写主帖；如果内容适合线程，用 1/、2/ 编号逐条写，每条承担独立信息任务）'
-        : platform === 'xiaohongshu'
-          ? '（先写完整正文；再用“P1 封面：…… / P2：……”列出 6 到 9 页的每页信息任务，封面文字标为待定）'
-          : '（先写摘要一行，再写正文，小标题表达结论，段落适合手机阅读）',
+      `（${p.body}）`,
       '',
       '## 待核对',
       '- 正文里用到、需要人工核对的事实和所有【待补】占位',

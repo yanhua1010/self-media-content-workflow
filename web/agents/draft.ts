@@ -2,7 +2,7 @@
 import { checkAccess } from './_auth.ts';
 import { readBody, readHeader, text, LIMITS } from './_input.ts';
 import { resolveModel, streamChat } from './_model.ts';
-import { draftSystemPrompt, draftUserPrompt, isPlatformKey } from './_prompts.ts';
+import { draftSystemPrompt, draftUserPrompt, isPlatformKey, PLATFORMS } from './_prompts.ts';
 import { createLogger, createSSEResponse, jsonResponse, sseEvent } from './_shared.ts';
 
 const logger = createLogger('draft');
@@ -32,7 +32,7 @@ export async function onRequestPost(context: any) {
     for await (const part of streamChat(model, [
       { role: 'system', content: draftSystemPrompt(platform) },
       { role: 'user', content: draftUserPrompt(material, angle, note) },
-    ], { signal, temperature: 0.8, maxTokens: platform === 'wechat' ? 6000 : 3000 })) {
+    ], { signal, temperature: 0.8, maxTokens: PLATFORMS[platform].maxTokens || 3000 })) {
       if (part.type === 'text') yield sseEvent({ type: 'ai_response', content: part.text });
       else yield sseEvent({ ...part });
     }

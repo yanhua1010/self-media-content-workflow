@@ -1,9 +1,11 @@
+import { PLATFORM_LIST, PLATFORM_GROUPS, PLATFORM_KEYS, DEFAULT_PLATFORMS } from './platforms.js';
+import { BRAND, LOGO_SVG } from './brand.js';
 import { PLATFORMS, parseAngles, renderMarkdown, extractSection, readSSE, escapeHtml, upsertHistory, formatTime } from './lib.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const LS = { code: 'studio_access_code', input: 'studio_input', history: 'studio_history', theme: 'studio_theme', layout: 'studio_layout' };
-const ORDER = Object.keys(PLATFORMS);
+const ORDER = PLATFORM_KEYS;
 const STATUS = { wait: ['排队中', ''], run: ['生成中', 'run'], ok: ['完成', 'ok'], err: ['失败', 'err'], stop: ['已停止', ''] };
 
 const state = {
@@ -18,7 +20,7 @@ const state = {
 };
 
 function newJob() {
-  return { id: crypto.randomUUID(), createdAt: Date.now(), material: '', note: '', platforms: [...ORDER], anglesText: '', angles: [], selected: -1, tweak: '', runs: {} };
+  return { id: crypto.randomUUID(), createdAt: Date.now(), material: '', note: '', platforms: [...DEFAULT_PLATFORMS], anglesText: '', angles: [], selected: -1, tweak: '', runs: {} };
 }
 
 // ---------- 通用 ----------
@@ -334,13 +336,13 @@ function renderResults() {
   body.innerHTML = `
     ${split ? '' : `<div class="results-head"><div class="tabs" role="tablist">${order.map((p) => `
       <button class="tab" role="tab" data-tab="${p}" aria-selected="${p === state.activeTab}">
-        <span class="pdot ${p}"></span>${PLATFORMS[p].label}<span class="badge" data-role="tbadge"></span><span class="tmeta" data-role="tmeta"></span>
+        <span class="pdot" style="background:${PLATFORMS[p]?.color}"></span>${PLATFORMS[p].label}<span class="badge" data-role="tbadge"></span><span class="tmeta" data-role="tmeta"></span>
       </button>`).join('')}</div></div>`}
     <div class="outputs ${split ? 'split' : ''}" style="--cols:${order.length}">
       ${order.map((p) => `
       <section class="out" data-p="${p}" ${!split && p !== state.activeTab ? 'hidden' : ''}>
         <div class="out-bar">
-          <span class="pname"><span class="pdot ${p}"></span>${PLATFORMS[p].label}</span>
+          <span class="pname"><span class="pdot" style="background:${PLATFORMS[p]?.color}"></span>${PLATFORMS[p].label}</span>
           <span class="badge" data-role="badge"></span>
           <span class="stats" data-role="stats"></span>
           <span class="tools">
@@ -415,7 +417,7 @@ function renderHistory() {
   }
   box.innerHTML = `<table class="table"><thead><tr><th>时间</th><th>选题 / 方向</th><th class="t-plat">平台</th><th></th></tr></thead><tbody>${list.map((j) => {
     const angle = j.angles?.[j.selected]?.fields?.['标题方向'] || '（未选方向）';
-    const plats = Object.entries(j.runs || {}).map(([p, r]) => `<span><span class="pdot ${p}"></span>${PLATFORMS[p]?.label || p}${r.status === 'ok' ? '' : '·未完成'}</span>`).join('');
+    const plats = Object.entries(j.runs || {}).map(([p, r]) => `<span><span class="pdot" style="background:${PLATFORMS[p]?.color}"></span>${PLATFORMS[p]?.label || p}${r.status === 'ok' ? '' : '·未完成'}</span>`).join('');
     return `<tr data-id="${j.id}">
       <td class="t-time">${formatTime(j.updatedAt || j.createdAt)}</td>
       <td class="t-main"><b>${escapeHtml(angle)}</b><span>${escapeHtml(j.material.slice(0, 80))}</span></td>
@@ -459,7 +461,7 @@ function bind() {
       stopAll();
       state.anglesBusy = false;
       state.job = newJob();
-      fillInput({ material: '', note: '', platforms: [...ORDER] });
+      fillInput({ material: '', note: '', platforms: [...DEFAULT_PLATFORMS] });
       renderAngles();
       renderResults();
       renderTopbar();
@@ -523,12 +525,26 @@ function bind() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#lock').hidden) closeLock(); });
 }
 
+function renderPlatformPicker() {
+  $('#platforms').innerHTML = PLATFORM_GROUPS.map((g) => `
+    <div class="plat-group"><div class="plat-group-label">${g.label}</div><div class="platforms">
+      ${PLATFORM_LIST.filter((p) => p.group === g.key).map((p) => `<label class="plat"><input type="checkbox" id="plat-${p.key}"><span><b><span class="pdot" style="background:${p.color}"></span>${p.label}</b><small>${p.hint}</small></span></label>`).join('')}
+    </div></div>`).join('');
+}
+
+function renderBrand() {
+  document.title = `${BRAND.name} · ${BRAND.tagline}`;
+  $$('[data-brand]').forEach((el) => { el.innerHTML = `${LOGO_SVG}<span class="wordmark">${BRAND.wordmark}</span>`; });
+}
+
 function init() {
+  renderBrand();
+  renderPlatformPicker();
   applyTheme();
   bind();
   try {
     const saved = JSON.parse(localStorage.getItem(LS.input) || 'null');
-    if (saved) state.job = { ...state.job, material: saved.material || '', note: saved.note || '', platforms: saved.platforms?.length ? saved.platforms : [...ORDER] };
+    if (saved) state.job = { ...state.job, material: saved.material || '', note: saved.note || '', platforms: saved.platforms?.filter((p) => ORDER.includes(p)).length ? saved.platforms.filter((p) => ORDER.includes(p)) : [...DEFAULT_PLATFORMS] };
   } catch { /* 忽略 */ }
   fillInput(state.job);
   writeHistory(readHistory());

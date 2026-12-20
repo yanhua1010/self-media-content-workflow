@@ -65,8 +65,9 @@ a { color: inherit; text-decoration: none; }
 
 .sidebar { position: sticky; top: 0; height: 100vh; border-right: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; padding: 8px; gap: 4px; }
 .product { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px; margin-bottom: 8px; }
-.mark { width: 22px; height: 22px; border-radius: 5px; background: var(--text); color: var(--bg); display: grid; place-items: center; font-size: 12px; font-weight: 600; }
-.product b { font-size: 13px; font-weight: 600; }
+.logo-mark { width: 20px; height: 20px; color: var(--text); flex: none; }
+.wordmark { font-size: 16px; font-weight: 600; letter-spacing: -.02em; color: var(--text); }
+.product .tag { font-size: 11px; color: var(--text-3); margin-left: 2px; }
 .nav-label { font-size: 11px; color: var(--text-3); padding: 8px 8px 4px; }
 .nav-item { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-radius: var(--r); color: var(--text-2); font-size: 13px; }
 .nav-item:hover { background: var(--hover); color: var(--text); }
@@ -118,7 +119,9 @@ textarea { resize: vertical; line-height: 1.6; }
 .field-row { display: grid; grid-template-columns: 1fr; gap: 12px; }
 .field-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-3); }
 
-.platforms { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.platforms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.plat-group + .plat-group { margin-top: 12px; }
+.plat-group-label { font-size: 11px; color: var(--text-3); margin-bottom: 4px; }
 .plat { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--r); cursor: pointer; transition: border-color .12s, background .12s; }
 .plat:hover { border-color: var(--border-strong); }
 .plat input { margin: 3px 0 0; accent-color: var(--accent); }
@@ -273,7 +276,7 @@ textarea { resize: vertical; line-height: 1.6; }
   .tab .tmeta { display: none; }
   .content { padding: 16px 12px; }
   .section { padding: 16px; }
-  .platforms { grid-template-columns: 1fr; }
+  .platforms { grid-template-columns: 1fr 1fr; }
   .seg.layout { display: none; }
   .out-bar .tools { margin-left: 0; width: 100%; }
   .out-body { padding: 16px; }

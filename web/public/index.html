@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>文案工作台 · Self Media</title>
+  <title>Wren · 自媒体工作台</title>
   <meta name="description" content="输入选题或素材，先选方向，再并行生成 X、小红书、公众号的平台原生文案。">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2318181b'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif'%3E文%3C/text%3E%3C/svg%3E">
   <script>
@@ -19,7 +19,7 @@
 <body>
 <div class="app" id="app">
   <aside class="sidebar" aria-label="导航">
-    <div class="product"><span class="mark">文</span><b>Self Media Studio</b></div>
+    <div class="product" data-brand></div>
     <a class="nav-item" id="nav-new" data-view="new" href="#/new">
       <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新建文案
     </a>
@@ -71,11 +71,7 @@
         </div>
         <div class="section">
           <div class="section-head"><span class="step-no">02</span><h2>目标平台</h2><span class="hint">可多选，每个平台单独设计标题、开头和结构</span></div>
-          <div class="platforms">
-            <label class="plat"><input type="checkbox" id="plat-x" checked><span><b><span class="pdot x"></span>X</b><small>短帖或线程，第一屏立住判断</small></span></label>
-            <label class="plat"><input type="checkbox" id="plat-xiaohongshu" checked><span><b><span class="pdot xiaohongshu"></span>小红书</b><small>图文 6–9 页，每页一个信息任务</small></span></label>
-            <label class="plat"><input type="checkbox" id="plat-wechat" checked><span><b><span class="pdot wechat"></span>公众号</b><small>长文，小标题表达结论</small></span></label>
-          </div>
+          <div id="platforms"></div>
           <div class="actions">
             <span class="note">方向确认前不会写正文</span>
             <button class="btn primary" id="gen">生成方向 <span class="kbd">⌘↵</span></button>

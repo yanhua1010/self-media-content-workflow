@@ -47,19 +47,23 @@ test('访问口令：未配置时拒绝，错误时 401，正确时放行', () =
   assert.deepEqual(checkAccess({ ACCESS_CODE: 'abc' }, ' abc '), { ok: true });
 });
 
-test('系统提示包含仓库 Skill 原文', () => {
-  const copy = readFileSync(new URL('../../skills/self-media-platform-copywriting/SKILL.md', import.meta.url), 'utf8');
+test('系统提示包含仓库 Skill 原文和补充平台规范', () => {
+  const read = (rel) => readFileSync(new URL(`../../${rel}`, import.meta.url), 'utf8');
   assert.ok(anglesSystemPrompt().includes('## 去模板化审校'));
-  assert.ok(copy.includes('## 去模板化审校'));
+  const map = { x: 'skills/self-media-platform-copywriting/references/x.md', wechat: 'skills/self-media-platform-copywriting/references/wechat.md',
+    youtube: 'skills/self-media-platform-copywriting/references/youtube.md', douyin: 'skills/self-media-platform-copywriting/references/short-video-platforms.md',
+    weibo: 'web/platform-specs/weibo.md', zhihu: 'web/platform-specs/zhihu.md', linkedin: 'web/platform-specs/linkedin.md', threads: 'web/platform-specs/threads.md' };
+  for (const [p, rel] of Object.entries(map)) assert.ok(draftSystemPrompt(p).includes(read(rel).split('\n')[0]), p);
   for (const p of Object.keys(PLATFORMS)) {
-    const ref = readFileSync(new URL(`../../skills/self-media-platform-copywriting/references/${p}.md`, import.meta.url), 'utf8');
-    const firstHeading = ref.split('\n')[0];
-    assert.ok(draftSystemPrompt(p).includes(firstHeading), p);
+    const prompt = draftSystemPrompt(p);
+    assert.ok(prompt.includes(PLATFORMS[p].body), `${p} body`);
+    assert.ok(!prompt.includes('<skill name="platform:' + p + ':undefined'), p);
+    for (const key of PLATFORMS[p].specs) assert.match(prompt, new RegExp(`platform:${p}:${key}">\\n\\S`), `${p}:${key} 非空`);
   }
 });
 
 test('输入校验与模型选择', () => {
-  assert.deepEqual(platforms(['x', 'x', 'tiktok', 'wechat']), ['x', 'wechat']);
+  assert.deepEqual(platforms(['x', 'x', 'tiktok', 'wechat', 'zhihu']), ['x', 'wechat', 'zhihu']);
   assert.equal(text('  ab  ', 1), 'a');
   assert.equal(resolveModel({ AI_GATEWAY_API_KEY: 'k', AI_GATEWAY_BASE_URL: 'https://g/v1/' }).baseURL, 'https://g/v1');
   assert.equal(resolveModel({ AI_GATEWAY_API_KEY: 'k', AI_GATEWAY_BASE_URL: 'u' }).model, '@makers/deepseek-v4-flash');
