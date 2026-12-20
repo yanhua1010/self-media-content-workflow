@@ -1,0 +1,68 @@
+// node --test scripts/*.test.mjs（需要 Node 22.18+ 以直接加载 agents/*.ts）
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { parseAngles, renderMarkdown, extractSection, readSSE } from '../public/lib.js';
+import { checkAccess } from '../agents/_auth.ts';
+import { anglesSystemPrompt, draftSystemPrompt, PLATFORMS } from '../agents/_prompts.ts';
+import { platforms, text } from '../agents/_input.ts';
+import { resolveModel } from '../agents/_model.ts';
+
+test('parseAngles 解析完整和流到一半的方向', () => {
+  const s = '【角度1】\n标题方向：A 标题\n核心判断：判断一\n切入点：场景\n续行\n【角度2】\n**标题方向**：B';
+  const a = parseAngles(s);
+  assert.equal(a.length, 2);
+  assert.equal(a[0].fields['标题方向'], 'A 标题');
+  assert.equal(a[0].fields['切入点'], '场景\n续行');
+  assert.equal(a[1].fields['标题方向'], 'B');
+  assert.match(a[0].raw, /^【角度1】/);
+});
+
+test('renderMarkdown 转义 HTML 并高亮待补', () => {
+  const html = renderMarkdown('## 正文\n<script>x</script>\n- 一\n- 二\n【待补：数据】');
+  assert.ok(!html.includes('<script>'));
+  assert.match(html, /<h3>正文<\/h3>/);
+  assert.match(html, /<ul><li>一<\/li><li>二<\/li><\/ul>/);
+  assert.match(html, /class="todo"/);
+});
+
+test('extractSection 只取正文', () => {
+  const md = '## 标题候选\n1. a\n\n## 正文\n第一段\n\n### 小标题\n第二段\n\n## 待核对\n- x';
+  assert.equal(extractSection(md), '第一段\n\n### 小标题\n第二段');
+});
+
+test('readSSE 区分正常结束和中断', async () => {
+  const mk = (s) => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(s)); c.close(); } }));
+  const got = [];
+  assert.equal(await readSSE(mk('data: {"type":"ai_response","content":"hi"}\n\ndata: [DONE]\n\n'), (e) => got.push(e)), true);
+  assert.equal(got[0].content, 'hi');
+  assert.equal(await readSSE(mk('data: {"type":"ping"}\n\n'), () => {}), false);
+  await assert.rejects(readSSE(mk('data: {"type":"error_message"}\n\n'), () => { throw new Error('boom'); }), /boom/);
+});
+
+test('访问口令：未配置时拒绝，错误时 401，正确时放行', () => {
+  assert.equal(checkAccess({}, 'x').status, 503);
+  assert.equal(checkAccess({ ACCESS_CODE: 'abc' }, 'abd').status, 401);
+  assert.equal(checkAccess({ ACCESS_CODE: 'abc' }, '').status, 401);
+  assert.deepEqual(checkAccess({ ACCESS_CODE: 'abc' }, ' abc '), { ok: true });
+});
+
+test('系统提示包含仓库 Skill 原文', () => {
+  const copy = readFileSync(new URL('../../skills/self-media-platform-copywriting/SKILL.md', import.meta.url), 'utf8');
+  assert.ok(anglesSystemPrompt().includes('## 去模板化审校'));
+  assert.ok(copy.includes('## 去模板化审校'));
+  for (const p of Object.keys(PLATFORMS)) {
+    const ref = readFileSync(new URL(`../../skills/self-media-platform-copywriting/references/${p}.md`, import.meta.url), 'utf8');
+    const firstHeading = ref.split('\n')[0];
+    assert.ok(draftSystemPrompt(p).includes(firstHeading), p);
+  }
+});
+
+test('输入校验与模型选择', () => {
+  assert.deepEqual(platforms(['x', 'x', 'tiktok', 'wechat']), ['x', 'wechat']);
+  assert.equal(text('  ab  ', 1), 'a');
+  assert.equal(resolveModel({ AI_GATEWAY_API_KEY: 'k', AI_GATEWAY_BASE_URL: 'https://g/v1/' }).baseURL, 'https://g/v1');
+  assert.equal(resolveModel({ AI_GATEWAY_API_KEY: 'k', AI_GATEWAY_BASE_URL: 'u' }).model, '@makers/deepseek-v4-flash');
+  assert.equal(resolveModel({ DEEPSEEK_API_KEY: 'k' }).provider, 'deepseek');
+  assert.throws(() => resolveModel({}), /缺少模型配置/);
+});

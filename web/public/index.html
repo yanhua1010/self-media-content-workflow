@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>自媒体文案工作台</title>
+  <meta name="description" content="输入选题或素材，先选方向，再并行生成 X、小红书、公众号的平台原生文案。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%236366f1'/%3E%3Ctext x='16' y='22' font-size='17' text-anchor='middle' fill='white' font-family='sans-serif'%3E文%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="top-in">
+      <div class="logo">文</div>
+      <div class="brand"><b>自媒体文案工作台</b><span>self-media skills · EdgeOne Makers Agents</span></div>
+      <div class="spacer"></div>
+      <span class="badge" id="model" hidden></span>
+      <button class="btn sm" id="lock-open" title="更换访问口令">口令</button>
+    </div>
+  </header>
+
+  <main>
+    <nav class="steps" aria-label="步骤">
+      <span><em>1</em>素材</span>
+      <span><em>2</em>选方向</span>
+      <span><em>3</em>各平台正文</span>
+    </nav>
+
+    <section class="card" id="step1">
+      <h2>选题或素材</h2>
+      <p class="sub">一句话选题、一段笔记、一篇草稿都行。只会用你给的事实，缺的地方会标成【待补】。</p>
+      <textarea id="material" maxlength="8000" placeholder="例如：我用 Claude Code 加一套开源 Skills，把自媒体从选题到多平台文案的流程跑通了。以前一个选题要写一下午，现在 20 分钟出三个平台的初稿，但发之前还是要自己改一遍……"></textarea>
+      <div class="counter" id="count">0 / 8000</div>
+      <div class="field-label">目标平台</div>
+      <div class="chips">
+        <button class="chip" data-p="x" aria-pressed="true"><span class="dot"></span>X</button>
+        <button class="chip" data-p="xiaohongshu" aria-pressed="true"><span class="dot"></span>小红书</button>
+        <button class="chip" data-p="wechat" aria-pressed="true"><span class="dot"></span>公众号</button>
+      </div>
+      <div class="field-label">补充要求（可选）</div>
+      <input type="text" id="note" maxlength="600" placeholder="受众、语气、不能写的内容、商业合作……">
+      <div class="row" style="margin-top:16px">
+        <button class="btn primary" id="gen-angles">生成 3 个方向 <span class="kbd">⌘↵</span></button>
+      </div>
+    </section>
+
+    <section class="card" id="step2" hidden>
+      <div class="row" style="justify-content:space-between;align-items:flex-start">
+        <div>
+          <h2>先选一个方向</h2>
+          <p class="sub">确认关口：方向定了再写正文，避免三个平台一起跑偏。</p>
+        </div>
+        <button class="btn sm" id="regen">换一批</button>
+      </div>
+      <div class="angles" id="angles"></div>
+      <div class="err-box" id="angles-err" hidden></div>
+      <div class="confirm" id="confirm" hidden>
+        <input type="text" id="tweak" maxlength="300" placeholder="想微调这个方向？比如“语气再克制一点”“重点讲失败的部分”（可选）">
+        <div class="row"><button class="btn primary" id="go">按这个方向写各平台正文</button></div>
+      </div>
+    </section>
+
+    <section id="step3" hidden>
+      <div class="results" id="results"></div>
+    </section>
+
+    <p class="foot">文案规则来自开源 Skills 包 <a href="https://github.com/yanhua1010/self-media-content-workflow" target="_blank" rel="noopener">self-media-content-workflow</a>，生成结果仅为初稿，发布前请人工核对事实。</p>
+  </main>
+
+  <div class="mask" id="lock" hidden>
+    <form class="modal" id="lock-form">
+      <h2>输入访问口令</h2>
+      <p id="lock-msg">部署者设置了访问口令，避免模型额度被别人刷掉。</p>
+      <input type="password" id="lock-input" autocomplete="current-password" placeholder="访问口令">
+      <button class="btn primary" id="lock-btn" type="submit">进入工作台</button>
+    </form>
+  </div>
+  <div class="toast" id="toast" hidden></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

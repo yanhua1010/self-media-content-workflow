@@ -1,0 +1,16 @@
+{
+  "name": "self-media-copy-studio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "在线自媒体文案工作台：基于 self-media-content-workflow Skills，部署在 EdgeOne Makers。",
+  "type": "module",
+  "scripts": {
+    "dev": "PAGES_SOURCE=skills makers dev --skip-env-sync --skip-ai-gateway-sync",
+    "sync-skills": "node scripts/sync-skills.mjs",
+    "check": "node scripts/sync-skills.mjs --check && node --test scripts/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}

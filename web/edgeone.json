@@ -1,0 +1,12 @@
+{
+  "outputDirectory": "public",
+  "agents": {
+    "framework": "deepagents",
+    "timeout": 300
+  },
+  "cloudFunctions": {
+    "nodejs": {
+      "maxDuration": 10
+    }
+  }
+}

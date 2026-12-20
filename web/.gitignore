@@ -1,0 +1,6 @@
+.env
+.env.*
+!.env.example
+.edgeone/
+node_modules/
+.DS_Store
