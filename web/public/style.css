@@ -271,7 +271,8 @@ textarea { resize: vertical; line-height: 1.6; }
   .app.nav-open .scrim { display: block; position: fixed; inset: 0; z-index: 30; }
   .menu-btn { display: inline-flex; }
   .topbar { padding: 0 12px; gap: 8px; }
-  .topbar .status.model { display: none; }
+  .topbar .status.model { min-width: 0; padding: 0 4px; font-size: 11px; }
+  .status.model .label { overflow: hidden; text-overflow: ellipsis; }
   .crumb .root { display: none; }
   .tab .tmeta { display: none; }
   .content { padding: 16px 12px; }
@@ -417,3 +418,6 @@ textarea { resize: vertical; line-height: 1.6; }
 .trend-check input { width: auto; height: auto; accent-color: var(--accent); }
 .idea-main { min-width: 0; overflow-wrap: anywhere; }
 .idea-meta { flex-wrap: wrap; }
+[data-model] .settings-row { align-items: start; }
+[data-model] .settings-row > :last-child { max-width: 420px; min-width: 0; }
+[data-model] .panel-foot { gap: 6px; flex-wrap: wrap; }

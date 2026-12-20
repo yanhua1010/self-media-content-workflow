@@ -81,3 +81,31 @@ test('历史记录去重、置顶、限量', async () => {
   assert.equal(list[0].v, 2);
   assert.equal(upsertHistory(Array.from({ length: 40 }, (_, i) => ({ id: String(i) })), { id: 'x' }, 30).length, 30);
 });
+
+test('本机配置优先且不能混用服务端 Key，拒绝非 HTTPS 和本机地址', () => {
+  const env = { AI_GATEWAY_API_KEY: crypto.randomUUID(), AI_GATEWAY_BASE_URL: 'https://gateway.example.org' };
+  const context = { request: { headers: { 'x-model-base': 'https://example.org/v1/', 'x-model-name': 'demo' } } };
+  assert.throws(() => resolveModel(env, context), /不完整/);
+  context.request.headers['x-model-key'] = crypto.randomUUID();
+  assert.equal(resolveModel(env, context).provider, 'custom');
+  for (const url of ['http://example.org', 'https://127.0.0.1', 'https://localhost', 'https://user@example.org']) {
+    context.request.headers['x-model-base'] = url;
+    assert.throws(() => resolveModel(env, context), /HTTPS/);
+  }
+});
+
+test('模型连接测试只发一个输出 token，不回显服务商错误正文', async t => {
+  const { onRequestPost } = await import('../agents/model-test.ts');
+  const code = crypto.randomUUID();
+  const key = crypto.randomUUID();
+  const mock = t.mock.method(globalThis, 'fetch', async () => new Response(key, { status: 401 }));
+  const response = await onRequestPost({ env: { ACCESS_CODE: code }, request: { headers: {
+    'x-access-code': code, 'x-model-base': 'https://example.org', 'x-model-name': 'demo', 'x-model-key': key,
+  } } });
+  assert.equal(response.status, 502);
+  assert.ok(!(await response.text()).includes(key));
+  const [, init] = mock.mock.calls[0].arguments;
+  assert.equal(JSON.parse(init.body).max_tokens, 1);
+  assert.ok(init.headers.Authorization === 'Bearer ' + key);
+  assert.equal(init.redirect, 'error');
+});

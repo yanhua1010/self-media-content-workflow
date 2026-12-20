@@ -2,10 +2,14 @@
 import { handler } from '../_lib/http.js';
 import { storageKind } from '../_lib/store.js';
 
-export const onRequestGet = handler(async ({ env }) => ({
+export const onRequestGet = handler(async ({ env }) => {
+  const gateway = env.AI_GATEWAY_API_KEY?.trim() && env.AI_GATEWAY_BASE_URL?.trim();
+  const deepseek = env.DEEPSEEK_API_KEY?.trim();
+  return {
   storage: storageKind(env),
-  model: env.AI_GATEWAY_API_KEY && env.AI_GATEWAY_BASE_URL ? 'makers-gateway' : env.DEEPSEEK_API_KEY ? 'deepseek' : 'none',
-  model_name: env.AI_GATEWAY_MODEL || (env.AI_GATEWAY_API_KEY ? '@makers/deepseek-v4-flash' : env.DEEPSEEK_API_KEY ? (env.DEEPSEEK_MODEL || 'deepseek-chat') : null),
+  model: gateway ? 'makers-gateway' : deepseek ? 'deepseek' : 'none',
+  model_name: gateway ? (env.AI_GATEWAY_MODEL?.trim() || '@makers/deepseek-v4-flash') : deepseek ? (env.DEEPSEEK_MODEL?.trim() || 'deepseek-chat') : null,
   x_api: !!env.X_BEARER_TOKEN,
   aisa: env.AISA_API_KEY ? 'discontinued' : 'not_configured',
-}), { store: false });
+  };
+}, { store: false });

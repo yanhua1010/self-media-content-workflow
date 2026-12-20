@@ -1,4 +1,5 @@
 import { PLATFORM_LIST, PLATFORM_GROUPS, PLATFORM_KEYS, DEFAULT_PLATFORMS } from './platforms.js';
+import { localModel, modelHeaders } from './models.js';
 import { BRAND, LOGO_SVG } from './brand.js';
 import { PLATFORMS, parseAngles, renderMarkdown, extractSection, readSSE, escapeHtml, upsertHistory } from './lib.js';
 import { extractTitle } from './data.js';
@@ -58,17 +59,31 @@ function applyTheme() {
 media.addEventListener('change', applyTheme);
 
 // ---------- 顶栏状态 ----------
+async function refreshModel() {
+  const custom = localModel();
+  state.model = custom ? { model: custom.model, provider: 'custom' } : null;
+  renderTopbar();
+  if (custom || !getCode()) return;
+  try {
+    const s = await api('status');
+    if (getCode() && !localModel() && s.model_name) {
+      state.model = { model: s.model_name, provider: s.model };
+      renderTopbar();
+    }
+  } catch (err) { handleAuthError(err); }
+}
+
 function renderTopbar() {
   $('#crumb').innerHTML = `<span class="root">工作台 / </span><b>${CRUMBS[state.view]}</b>`;
 
   const m = $('#st-model');
   if (state.model) {
     m.className = 'status model ok';
-    m.innerHTML = `<span class="dot"></span><span class="label">${escapeHtml(state.model.model)}${state.model.provider === 'makers-gateway' ? ' · AI Gateway' : ' · 自带 Key'}</span>`;
+    m.innerHTML = `<span class="dot"></span><span class="label">${escapeHtml(state.model.model)}${state.model.provider === 'makers-gateway' ? ' · AI Gateway' : state.model.provider === 'custom' ? ' · 本机自配' : ' · 服务端 DeepSeek'}</span>`;
     m.title = `当前模型：${state.model.model}`;
   } else {
     m.className = 'status model';
-    m.innerHTML = '<span class="dot"></span><span class="label">模型：首次生成后显示</span>';
+    m.innerHTML = '<span class="dot"></span><span class="label">模型未配置</span>';
   }
 
   const a = $('#st-access');
@@ -99,9 +114,10 @@ function route() {
 
 // 传给各视图的能力
 const ctx = {
+  refreshModel,
   onAuthError: (err) => handleAuthError(err),
   openLock: (msg) => openLock(msg),
-  clearCode: () => { localStorage.removeItem(LS.code); renderTopbar(); toast('已清除口令'); },
+  clearCode: () => { localStorage.removeItem(LS.code); refreshModel(); toast('已清除口令'); },
   applyTheme: () => applyTheme(),
   openJob: (id) => openHistory(id),
   writeFromIdea: (idea) => writeFromIdea(idea),
@@ -176,7 +192,7 @@ async function submitLock(e) {
     localStorage.setItem(LS.code, code);
     closeLock();
     toast('已解锁');
-    renderTopbar();
+    refreshModel();
     if (VIEWS[state.view]) { $(`#view-${state.view}`).dataset.loaded = ''; VIEWS[state.view].render($(`#view-${state.view}`), ctx); }
   } catch (err) {
     $('#lock-msg').textContent = err.message;
@@ -202,6 +218,7 @@ async function callAgent(path, body, signal) {
       'Content-Type': 'application/json',
       'makers-conversation-id': state.job.id, // Makers 约定：每个 Agent 请求都带会话 ID
       'x-access-code': getCode(),
+      ...modelHeaders(),
     },
     body: JSON.stringify(body),
     signal,
@@ -560,6 +577,8 @@ function init() {
   renderAngles();
   renderResults();
   route();
+  refreshModel();
+  window.addEventListener('storage', e => { if (e.key === 'wren_model') refreshModel(); });
   if (!getCode()) openLock();
 }
 

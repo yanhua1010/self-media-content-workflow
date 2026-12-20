@@ -1,4 +1,5 @@
 // 设置：口令、外观、关注关键词与热点源、平台账号、服务状态、示例数据。
+import { renderModel } from './model.js';
 import { PLATFORMS } from '../platforms.js';
 import { escapeHtml } from '../lib.js';
 import { fmtNum } from '../data.js';
@@ -25,7 +26,7 @@ function statusRows(s) {
   const model = s.model === 'makers-gateway' ? stateTag(true, `Makers AI Gateway · ${escapeHtml(s.model_name)}`) : s.model === 'deepseek' ? stateTag(true, `自带 DeepSeek Key · ${escapeHtml(s.model_name)}`) : stateTag(false, '未配置（AI_GATEWAY_* 或 DEEPSEEK_API_KEY）');
   const storage = s.storage === 'makers-pg' ? stateTag(true, 'Makers PostgreSQL') : s.storage === 'local-file' ? stateTag(null, '本地文件替身（仅本地调试）') : stateTag(false, '未绑定数据库');
   return [
-    row('模型', '由服务端环境变量决定：优先 Makers AI Gateway，其次自带 Key。', model),
+    row('默认模型', '由服务端环境变量决定：优先 Makers AI Gateway，其次自带 Key。', model),
     row('数据库', '看板、内容库、创意池和热点缓存存在这里。线上在 Makers 控制台创建 PostgreSQL 并绑定（前缀 MY_PG）。', storage),
     row('X API', '用于同步 X 账号粉丝、按关键词搜索热点。在环境变量里设置 X_BEARER_TOKEN。', s.x_api ? stateTag(true, '已配置') : stateTag(false, '未配置，X 数据请手动录入或导入')),
     row('AIsa', '原计划的 X 数据代理。该服务已于 2026-12-19 停止，接口返回 410，已改用 X 官方 API。', stateTag(false, s.aisa === 'discontinued' ? '已停服（检测到旧 Key，可删除）' : '已停服，无需配置')),
@@ -94,7 +95,8 @@ async function load(root, ctx) {
 export function render(root, ctx) {
   if (!root.dataset.ready) {
     root.dataset.ready = '1';
-    root.innerHTML = '<div class="page-head"><div><h1>设置</h1><p>关键词、热点源、平台账号和服务状态保存在服务端；口令和外观只影响当前浏览器。</p></div></div><div data-body></div>';
+    root.innerHTML = '<div class="page-head"><div><h1>设置</h1><p>本机模型优先，其次是 Makers AI Gateway 和服务端 DeepSeek。</p></div></div><div class="panel" data-model></div><div data-body></div>';
+    renderModel($('[data-model]', root), ctx);
     const reload = () => load(root, ctx);
     root.addEventListener('change', (e) => {
       if (e.target.matches('[data-act-change=theme]')) { localStorage.setItem(LS.theme, e.target.value); ctx.applyTheme(); }

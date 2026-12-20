@@ -1,6 +1,5 @@
-// 模型接入。优先走 Makers AI Gateway（部署时 CLI 按 .env.example 自动注入 AI_GATEWAY_*）；
-// 本地没登录拿不到 Gateway 凭据时，可以用自带的 DeepSeek Key 直连（OpenAI 兼容协议）。
-// 只通过参数接收 context.env，不读 process.env。
+import { readHeader } from './_input.ts';
+import { validateBase } from '../public/models.js';
 
 const DEFAULT_GATEWAY_MODEL = '@makers/deepseek-v4-flash';
 const DEFAULT_DEEPSEEK_MODEL = 'deepseek-chat';
@@ -9,10 +8,17 @@ export interface ModelConfig {
   baseURL: string;
   apiKey: string;
   model: string;
-  provider: 'makers-gateway' | 'deepseek';
+  provider: 'makers-gateway' | 'deepseek' | 'custom';
 }
 
-export function resolveModel(env: Record<string, string | undefined>): ModelConfig {
+export function resolveModel(env: Record<string, string | undefined>, context?: any): ModelConfig {
+  const base = readHeader(context, 'x-model-base').trim();
+  const apiKey = readHeader(context, 'x-model-key').trim();
+  const model = readHeader(context, 'x-model-name').trim();
+  if (base || apiKey || model) {
+    if (!base || !apiKey || !model) throw new Error('模型设置不完整，请检查地址、Key 和模型名');
+    return { baseURL: validateBase(base), apiKey, model, provider: 'custom' };
+  }
   const e = env ?? {};
   if (e.AI_GATEWAY_API_KEY?.trim() && e.AI_GATEWAY_BASE_URL?.trim()) {
     return {
@@ -45,7 +51,7 @@ export async function* streamChat(
   opts: { signal?: AbortSignal; temperature?: number; maxTokens?: number } = {},
 ): AsyncGenerator<StreamDelta | StreamUsage> {
   const res = await fetch(`${cfg.baseURL}/chat/completions`, {
-    method: 'POST',
+    method: 'POST', redirect: 'error',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.apiKey}` },
     body: JSON.stringify({
       model: cfg.model,
@@ -56,11 +62,8 @@ export async function* streamChat(
       max_tokens: opts.maxTokens ?? 4000,
     }),
     signal: opts.signal,
-  });
-  if (!res.ok || !res.body) {
-    const detail = (await res.text().catch(() => '')).slice(0, 300);
-    throw new Error(`模型接口返回 ${res.status}${detail ? `：${detail}` : ''}`);
-  }
+  }).catch(() => { throw new Error('无法连接模型接口，请检查地址和网络'); });
+  if (!res.ok || !res.body) throw new Error(`模型接口返回 HTTP ${res.status}`);
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder();

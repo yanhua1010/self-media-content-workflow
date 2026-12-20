@@ -20,7 +20,7 @@ export async function onRequestPost(context: any) {
   if (!targets.length) return jsonResponse(400, { error: '至少选择一个平台。' });
 
   let model;
-  try { model = resolveModel(env); } catch (e) { return jsonResponse(500, { error: (e as Error).message }); }
+  try { model = resolveModel(env, context); } catch (e) { return jsonResponse(400, { error: (e as Error).message }); }
 
   const signal: AbortSignal | undefined = context.request?.signal;
   logger.log('start', { conversation: context.conversation_id, platforms: targets, chars: material.length });

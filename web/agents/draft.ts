@@ -22,7 +22,7 @@ export async function onRequestPost(context: any) {
   if (!isPlatformKey(platform)) return jsonResponse(400, { error: '不支持的平台。' });
 
   let model;
-  try { model = resolveModel(env); } catch (e) { return jsonResponse(500, { error: (e as Error).message }); }
+  try { model = resolveModel(env, context); } catch (e) { return jsonResponse(400, { error: (e as Error).message }); }
 
   const signal: AbortSignal | undefined = context.request?.signal;
   logger.log('start', { conversation: context.conversation_id, platform });
