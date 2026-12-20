@@ -1,122 +1,68 @@
-# 在线自媒体文案工作台（EdgeOne Makers）
+# Wren · 自媒体工作台
 
-把本仓库的自媒体 Skills 做成一个网页：输入选题或素材 → 选目标平台（X、小红书、公众号）→ 先出 3 个方向让你选 → 选定后三个平台**并行流式**生成正文，每栏一键复制。
+Wren 把选题、写作和发布后的数据放在一个工作区。无需注册或登录，稿件和账号数据保存在当前浏览器。公开环境下，用户需要在设置里填写自己的模型 API Key 才能生成文案。
 
-文案规则不是另写的：后端把仓库里的 Skill 原文直接拼进系统提示，所以网页版和本地 Agent 版守同一套规则。用到的 Skill 和 references：
+## 从热点到看板
 
-| 用途 | 来源 |
-|---|---|
-| 方向确认 | [self-media-content-brief](../skills/self-media-content-brief/SKILL.md) |
-| 平台文案、去模板化审校 | [self-media-platform-copywriting](../skills/self-media-platform-copywriting/SKILL.md) |
-| 平台规范 | [x.md](../skills/self-media-platform-copywriting/references/x.md)、[xiaohongshu.md](../skills/self-media-platform-copywriting/references/xiaohongshu.md)、[wechat.md](../skills/self-media-platform-copywriting/references/wechat.md) |
-| 合规 | [compliance.md](../skills/self-media-platform-copywriting/references/compliance.md) |
-| 账号声音、平台原生度自查 | [quality-gates.md](../skills/self-media-content-workflow/references/quality-gates.md) |
+1. 在「热点」筛选来源或只看命中关键词的条目。默认关注 AI 工具、出海、独立开发、vibe coding。在「设置」中每行填一个关键词。
+2. 点击「收藏到创意池」保存选题，或点「一键开写」自动收藏并带入标题、摘要、链接和已有备注。
+3. 选择目标平台，生成三个方向。选定方向后，各平台并行流式写稿，可单独停止或重写。
+4. 稿件自动保存到「内容库」。实际在外部平台发布后，回来点击「标记已发布」，填入地址、时间和指标。Wren 不代发内容。
+5. 在「看板」核对发布数、粉丝趋势、曝光和互动。可手工录入、导入 CSV、同步 X，或在空看板和设置里载入示例数据。清除示例只移除带示例标记的记录。
 
-界面是产品后台式布局：左侧导航（新建文案、历史记录、设置）、顶部状态栏（当前模型、生成进度、口令状态）、主工作区按 01 素材 → 02 平台 → 03 方向 → 04 结果 排列。结果区可在“标签”和“分栏”之间切换，每个平台单独显示字数、token、状态，并可复制、重写、停止。历史记录只存在浏览器 localStorage（最多 30 条）。支持浅色 / 深色 / 跟随系统，窄屏时侧边栏折叠为抽屉。截图见 [_screenshots/](_screenshots/)。
-
-不做：公众号草稿推送、竞品抓取、配图、文件交付。
-
-## 结构
-
-```
-web/                         ← 部署根目录
-├── edgeone.json             outputDirectory=public，agents.timeout=300，cloud function maxDuration=10
-├── .env.example             声明要用的环境变量（CLI 靠它决定自动注入 AI_GATEWAY_*）
-├── public/                  纯静态前端，无构建
-│   ├── index.html
-│   ├── style.css
-│   ├── app.js               页面逻辑：新建文案 / 历史记录 / 设置三个视图（hash 路由）
-│   └── lib.js               纯函数：方向解析、Markdown 渲染、SSE 读取、历史记录
-├── agents/                  Makers Agents（文件即路由）
-│   ├── angles.ts            POST /angles  出 3 个方向（SSE）
-│   ├── draft.ts             POST /draft   写单个平台正文（SSE），前端每个平台发一次
-│   ├── _model.ts            AI Gateway / 自带 DeepSeek Key，OpenAI 兼容流式调用
-│   ├── _prompts.ts          把 Skill 原文组装成系统提示
-│   ├── _skills.generated.ts 由脚本从 ../skills 生成，勿手改
-│   ├── _auth.ts             访问口令
-│   ├── _input.ts            请求体校验
-│   └── _shared.ts           SSE 帮助函数（ping 心跳、[DONE]、error_message）
-├── cloud-functions/api/
-│   └── verify.js            POST /api/verify 校验口令（Cloud Functions，不占 Agent 实例）
-└── scripts/
-    ├── sync-skills.mjs      重新生成 / 校验 _skills.generated.ts
-    ├── local-dev.mjs        未登录时用的本地模拟器
-    └── web.test.mjs         单元测试
-```
-
-为什么 Skill 原文要“生成进代码”：部署根是 `web/`，上传时不带上一级的 `skills/`；agents 又会被 CLI 用 esbuild 打包，运行时没法按相对路径读文件。所以 `npm run sync-skills` 把原文编译成字符串常量，`npm run check` 用 hash 校验它和 `skills/` 一致。**改了 skills/ 之后记得跑一次 `npm run sync-skills` 再部署。**
-
-## 环境变量
-
-| 变量 | 必填 | 说明 |
-|---|---|---|
-| `ACCESS_CODE` | 是 | 访问口令。没配时所有生成接口一律拒绝（503），避免忘配变量时被刷额度。 |
-| `AI_GATEWAY_API_KEY` | 自动 | Makers AI Gateway 凭据。只要 `.env.example` 里声明了，部署时 CLI 自动注入，不用手填。 |
-| `AI_GATEWAY_BASE_URL` | 自动 | 同上，默认 `https://ai-gateway.edgeone.link/v1`。 |
-| `AI_GATEWAY_MODEL` | 否 | 换模型。不填用 `@makers/deepseek-v4-flash`（Makers Skills 包里的默认值）。官方 Models 文档示例里写的是 `@makers/deepseek-flash`，如果部署后报模型不存在，就在控制台把这个变量设成控制台 Models 页面里列出的 ID。 |
-| `DEEPSEEK_API_KEY` | 否 | 只在拿不到 AI Gateway 凭据时使用（例如本地没登录），直连 DeepSeek 官方接口。 |
-| `DEEPSEEK_MODEL` | 否 | 默认 `deepseek-chat`。 |
-
-想在线上用自己的厂商 Key（DeepSeek、Anthropic 等）：在 Makers 控制台的 Models →「使用厂商 Key」里绑定，调用仍然走 AI Gateway，代码不用改，必要时用 `AI_GATEWAY_MODEL` 换模型 ID。
-
-密钥只放环境变量。`.env`、`.env.*`（`.env.example` 除外）和 `.edgeone/` 已在 `.gitignore` 里。
+支持 X、小红书、公众号、视频号、抖音、YouTube、Instagram、微博、知乎、LinkedIn、Threads。微博支持写稿和指标录入，未接入微博热搜。
 
 ## 本地运行
 
-需要 Node 22.18 或更高（本地模拟器和测试直接加载 `.ts`）。没有任何 npm 依赖。
+需要 Node.js 22.18 或更高版本。本地模拟器直接加载 TypeScript，不需要登录 Makers。
 
 ```bash
 cd web
-cp .env.example .env      # 至少填 ACCESS_CODE，以及 DEEPSEEK_API_KEY（本地没登录时）
-npm run check             # skills 同步校验 + 单元测试
+npm ci
+npm run check
+nohup node scripts/local-dev.mjs --port 8088 > /tmp/wren-dev.log 2>&1 < /dev/null &
 ```
 
-**方式一：已登录 Makers（推荐，真实运行时）**
+访问 [本地工作台](http://127.0.0.1:8088/)。前端文件刷新即可生效，修改 Agent 或 Cloud Function 后需重启模拟器。模拟器从已忽略的 `.env` 和 `.env.local` 读取环境变量。已有配置时不要覆盖。仓库校验在根目录运行 `python3 scripts/validate.py`。
 
-```bash
-npm install -g @edgeone/makers@1.0.2
-makers login
-npm run dev               # = makers dev，打开 http://127.0.0.1:8088/
-```
+## 模型与 X
 
-`makers dev` 会拉取 AI Gateway 凭据，可以不配 `DEEPSEEK_API_KEY`。注意 CLI 1.0.2 的 `dev` 必须登录；`package.json` 里的 `dev` 脚本带了 `--skip-env-sync --skip-ai-gateway-sync`，想用 Gateway 就直接运行 `PAGES_SOURCE=skills makers dev`。
+「设置 → 模型」提供 DeepSeek、OpenAI、通义千问、Kimi、智谱和自定义选项。Base URL 应是可信的 HTTPS 服务根地址，程序会追加 `/chat/completions`。DeepSeek 预设为 `https://api.deepseek.com`，可填 `deepseek-chat` 或 `deepseek-reasoner`。模型名可按服务商账户的实际权限修改。测试连接会发起一次最小生成请求，可能消耗额度。保存后顶栏显示当前生效模型及来源。
 
-**方式二：不登录，用本地模拟器**
+用户配置优先。公开环境保持 `ALLOW_SERVER_MODEL` 关闭，即使存在服务端凭据也无法调用。仅在可信、非公开的演示环境中，可显式设为 `true`，允许没有本机配置的请求依次使用以下服务。
 
-```bash
-node scripts/local-dev.mjs          # http://127.0.0.1:8088/
-```
+| 环境变量 | 用途 |
+| --- | --- |
+| `AI_GATEWAY_API_KEY`、`AI_GATEWAY_BASE_URL`、`AI_GATEWAY_MODEL` | Makers AI Gateway。凭据与地址需同时存在，模型默认 `@makers/deepseek-v4-flash` |
+| `DEEPSEEK_API_KEY`、`DEEPSEEK_BASE_URL`、`DEEPSEEK_MODEL` | 缺少 Gateway 配置时使用。默认地址和模型为 DeepSeek 官方地址及 `deepseek-chat` |
 
-模拟器按 Makers 约定调用同一份 `agents/*.ts` 和 `cloud-functions/**/*.js`（请求体已解析、headers 是普通对象、客户端断开会触发 signal），但它不是 Makers 运行时，不提供 store/tools/sandbox。
+配置选择发生在调用前。上游报错不会自动切换账号或供应商。切换服务商或编辑地址时会清空输入中的 Key，避免误发。不要在地址中包含密钥。
 
-`makers build` 不需要登录，可以用来确认打包结果：会识别出 2 个 agent 路由（`/angles`、`/draft`）、1 个 cloud function（`/api/verify`）和 `public/` 静态资源。
+X 使用个人 Bearer Token。到「设置 → 关注与热点」保存令牌和用户名，然后在设置或看板点击「同步 X」。热点按关键词搜索近期帖子。没有令牌时 X 搜索显示未配置，其他来源照常工作。可参考 X 官方的[近期搜索](https://docs.x.com/x-api/posts/search-recent-posts)、[用户名查询](https://docs.x.com/x-api/users/get-user-by-username)和[用户帖子](https://docs.x.com/x-api/posts/get-posts-by-user-id)。旧 AIsa 接口已停服，项目不再使用。
 
-## 部署到 EdgeOne Makers
+## 数据位置与备份
 
-1. 在 Claude Code 里安装 Makers Skills（只装在本机或项目里，不要提交）：
+- 浏览器 IndexedDB 保存账号、粉丝快照、稿件、创意、关注关键词、来源开关、Reddit 子版块和 X 用户名。localStorage 保存本机资料、外观、模型设置、X 令牌及写作过程记录。不同域名、端口、浏览器或浏览器资料之间不自动同步。
+- 左下角菜单可编辑昵称和本地头像、导出 JSON、导入或清空。备份含 IndexedDB 数据、资料与主题，不含模型设置、X 令牌和写作过程记录。导入确认后替换对应数据。清空会同时删除本浏览器的 Wren 密钥和历史记录。换设备或清理站点数据前请备份。
+- 本机凭据以明文保存在浏览器存储中，输入框掩码只防旁观。生成或测试时浏览器通过请求头交给后端转发，应用不记录密钥。请求会将必要素材交给所选模型，将用户名或查询词交给 X，将自定义子版块交给 Reddit。请勿在共享设备上留存密钥。
+- 服务端只持久化公开热点。手动刷新间隔 60 秒，定时入口间隔 30 分钟。单个来源超时不影响其他来源。个人 X 和自定义 Reddit 响应不会进共享缓存。
 
-   ```bash
-   npx skills add TencentEdgeOne/edgeone-makers-tools
-   ```
+## Makers 与代码结构
 
-2. 在 Claude Code 里说一句：
+部署根目录为 `web/`。静态站点在 `public/`，无前端构建步骤。`public/local/` 负责 IndexedDB 和本机业务逻辑。`agents/angles.ts`、`draft.ts`、`model-test.ts` 统一使用 `_model.ts`。
 
-   > 把 web/ 目录部署到 EdgeOne Makers
+`cloud-functions/api/` 仅提供模型状态、公共热点读取和刷新、个性化搜索、X 同步代理及定时入口。`edgeone.json` 设定每天北京时间 07:00 POST `/api/cron/trends`。Cloud Functions 通过 `@edgeone/pages-blob` 保存公共 JSON。根据 [Makers 存储说明](https://pages.edgeone.ai/document/storage-overview)，KV 仅支持 Edge Functions，Blob 支持 Cloud Functions。无需绑定 PostgreSQL。本地缓存为 `.data/public-trends.json`。
 
-   Skill 会安装 CLI、引导登录，然后在 `web/` 里执行 `makers deploy --platform skill-claude`。`AI_GATEWAY_*` 会自动注入。
+`public/platforms.js` 是平台清单。写作规则来自 [仓库 Skills](../skills/) 和 [补充平台规范](platform-specs/)。修改规则后运行 `npm run sync-skills` 更新 `agents/_skills.generated.ts`，再运行 `npm run check` 检查同步状态和测试。不要直接编辑生成文件。
 
-3. 部署完成后，在 Makers 控制台 → 项目 → 环境变量里添加 `ACCESS_CODE`（也可以 `makers env set ACCESS_CODE "<口令>"`），然后**重新部署一次**，变量才会生效。
+## 界面预览
 
-4. 打开站点，输入口令即可使用。
-
-## 接口约定
-
-- 所有 Agent 请求都带 `makers-conversation-id` 请求头（Makers 约定，用于粘性路由和取消），以及 `x-access-code`。
-- SSE 事件：`meta`（模型名）、`ai_response`（文本增量）、`usage`、`ping`（5 秒心跳）、`error_message`，以 `data: [DONE]` 结束。前端只有收到 `[DONE]` 才算完成，否则提示“连接中断”。
-- 点“停止”会中断 fetch，服务端通过 `context.request.signal` 感知并停止向模型读流。
-
-## 已知限制
-
-- 访问口令是单一共享口令，没有限流。被猜中或泄露后请在控制台换掉并重新部署。
-- 模型仍可能写出素材里没有的细节，所以每栏都有“待核对”，发布前要人工核对。
-- `agents.framework` 设为 `deepagents`：Makers 要求在五个框架里选一个（主要影响控制台图标和 `context.tools` 的形态）。本项目只做纯文本生成，Skills 包建议这类场景走 DeepAgents 路线，但代码里没有引入 deepagents 依赖，而是直接调用 OpenAI 兼容的 Gateway，零依赖、冷启动快。
+| 页面 | 桌面 | 手机 |
+| --- | --- | --- |
+| 看板 | [桌面](_screenshots/desktop-01-dashboard.png) | [手机](_screenshots/mobile-01-dashboard.png) |
+| 热点 | [桌面](_screenshots/desktop-02-trends.png) | [手机](_screenshots/mobile-02-trends.png) |
+| 创意池 | [桌面](_screenshots/desktop-03-ideas.png) | [手机](_screenshots/mobile-03-ideas.png) |
+| 文案生成中 | [桌面](_screenshots/desktop-04-generating.png) | [手机](_screenshots/mobile-04-generating.png) |
+| 文案结果 | [桌面](_screenshots/desktop-05-results.png) | [手机](_screenshots/mobile-05-results.png) |
+| 内容库 | [桌面](_screenshots/desktop-06-library.png) | [手机](_screenshots/mobile-06-library.png) |
+| 模型设置 | [桌面](_screenshots/desktop-07-settings-model.png) | [手机](_screenshots/mobile-07-settings-model.png) |
