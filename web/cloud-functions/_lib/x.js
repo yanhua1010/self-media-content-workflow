@@ -1,7 +1,7 @@
 import { bad } from './http.js';
 
 async function get(token, path, params) {
-  if (!token?.trim()) throw bad('未配置 X_BEARER_TOKEN，请先在服务端设置');
+  if (!token?.trim()) throw bad('请先在设置中填写 X Bearer Token');
   const res = await fetch('https://api.x.com/2/' + path + '?' + new URLSearchParams(params), {
     headers: { Authorization: 'Bearer ' + token.trim() }, redirect: 'error', signal: AbortSignal.timeout(8000),
   }).catch(() => { throw new Error('X API 超时或网络不可用'); });

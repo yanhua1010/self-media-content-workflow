@@ -10,7 +10,7 @@ const platformOptions = (sel) => PLATFORM_LIST.map((p) => `<option value="${p.ke
 async function guard(ctx, btn, fn) {
   btn.disabled = true;
   try { return await fn(); }
-  catch (err) { if (!ctx.onAuthError(err)) toast(err.message); return null; }
+  catch (err) { toast(err.message); return null; }
   finally { btn.disabled = false; }
 }
 

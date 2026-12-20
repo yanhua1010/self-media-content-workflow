@@ -1,5 +1,5 @@
-// /api/settings —— 关注关键词、热点源开关等。
-import { handler, readJson, bad } from '../_lib/http.js';
+// 本机数据 settings —— 关注关键词、热点源开关等。
+import { bad } from './values.js';
 
 export const DEFAULT_SETTINGS = {
   keywords: ['AI 工具', '出海', '独立开发', 'vibe coding'],
@@ -15,13 +15,12 @@ export async function readSettings(db) {
   return out;
 }
 
-export const onRequestGet = handler(async ({ db }) => readSettings(db));
+export const get = async ({ db }) => readSettings(db);
 
-export const onRequestPost = handler(async ({ request, db }) => {
-  const body = await readJson(request);
+export const post = async ({ body, db }) => {
   const rows = [];
   for (const [key, value] of Object.entries(body)) {
-    if (!(Object.hasOwn(DEFAULT_SETTINGS, key))) throw bad(`未知设置：${key}`);
+    if (!Object.hasOwn(DEFAULT_SETTINGS, key)) throw bad(`未知设置：${key}`);
     if (key === 'keywords' || key === 'subreddits') {
       if (!Array.isArray(value)) throw bad(`${key} 应为数组`);
       rows.push({ key, value: [...new Set(value.map((v) => String(v).trim()).filter(Boolean))].slice(0, 30) });
@@ -33,4 +32,4 @@ export const onRequestPost = handler(async ({ request, db }) => {
   }
   if (rows.length) await db.upsert('settings', rows);
   return readSettings(db);
-});
+};

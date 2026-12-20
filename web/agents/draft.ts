@@ -1,16 +1,12 @@
 // POST /draft —— 第二步：按确认的方向写单个平台的正文。前端对每个平台各发一次，并行流式。
-import { checkAccess } from './_auth.ts';
-import { readBody, readHeader, text, LIMITS } from './_input.ts';
+import { readBody, text, LIMITS } from './_input.ts';
 import { resolveModel, streamChat } from './_model.ts';
 import { draftSystemPrompt, draftUserPrompt, isPlatformKey, PLATFORMS } from './_prompts.ts';
-import { createLogger, createSSEResponse, jsonResponse, sseEvent } from './_shared.ts';
+import { createSSEResponse, jsonResponse, sseEvent } from './_shared.ts';
 
-const logger = createLogger('draft');
 
 export async function onRequestPost(context: any) {
   const env = context.env ?? {};
-  const auth = checkAccess(env, readHeader(context, 'x-access-code'));
-  if (!auth.ok) return jsonResponse(auth.status, { error: auth.error });
 
   const body = readBody(context);
   const material = text(body.material, LIMITS.material);
@@ -25,7 +21,6 @@ export async function onRequestPost(context: any) {
   try { model = resolveModel(env, context); } catch (e) { return jsonResponse(400, { error: (e as Error).message }); }
 
   const signal: AbortSignal | undefined = context.request?.signal;
-  logger.log('start', { conversation: context.conversation_id, platform });
 
   return createSSEResponse(async function* () {
     yield sseEvent({ type: 'meta', model: model.model, provider: model.provider, platform });

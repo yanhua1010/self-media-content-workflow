@@ -111,11 +111,10 @@ export const SOURCES = {
   },
   x: {
     label: 'X 搜索',
-    needs: 'X_BEARER_TOKEN',
-    async fetch({ env, settings }) {
-      if (!env.X_BEARER_TOKEN) { const e = new Error('未配置 X_BEARER_TOKEN'); e.unconfigured = true; throw e; }
+    async fetch({ token, settings }) {
+      if (!token) { const e = new Error('未配置 X Bearer Token'); e.unconfigured = true; throw e; }
       const { searchRecent } = await import('./x.js');
-      return searchRecent(env.X_BEARER_TOKEN, settings.keywords || []);
+      return searchRecent(token, settings.keywords || []);
     },
   },
 };
@@ -126,10 +125,10 @@ export function matchKeywords(item, keywords) {
 }
 
 // 抓取所有启用的源。返回 { fetched_at, sources: [{key,label,ok,count,error}], items }
-export async function fetchTrends({ env = {}, settings = {}, only } = {}) {
+export async function fetchTrends({ token, settings = {}, only } = {}) {
   const enabled = Object.keys(SOURCES).filter((k) => (only ? only.includes(k) : settings.sources?.[k] !== false));
   const started = Date.now();
-  const results = await Promise.allSettled(enabled.map((k) => SOURCES[k].fetch({ env, settings })));
+  const results = await Promise.allSettled(enabled.map((k) => SOURCES[k].fetch({ token, settings })));
   const sources = [];
   const items = [];
   const kws = settings.keywords || [];

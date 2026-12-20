@@ -1,6 +1,6 @@
-// /api/contents —— 内容库：生成的稿件、手动录入和 CSV 导入的已发布内容。
-import { handler, query, readJson, bad, int, str } from '../_lib/http.js';
-import { normalizePlatform } from '../_lib/platforms.js';
+// 本机数据 contents —— 内容库：生成的稿件、手动录入和 CSV 导入的已发布内容。
+import { bad, int, str } from './values.js';
+import { normalizePlatform } from '../platforms.js';
 
 const PUBLISH_FIELDS = ['status', 'url', 'published_at', 'views', 'likes', 'comments', 'shares', 'saves'];
 
@@ -16,7 +16,8 @@ export function cleanContent(r, source) {
   if (!platform) throw bad(`不支持的平台：${r.platform}`);
   const published = r.published_at ? new Date(r.published_at) : null;
   if (published && Number.isNaN(published.getTime())) throw bad(`发布时间格式不对：${r.published_at}`);
-  const url = str(r.url, 500);
+  const url = str(r.url, 500)?.trim() || null;
+  if (url && !/^https?:\/\//i.test(url)) throw bad('发布链接需要使用 HTTP 或 HTTPS');
   return {
     id: str(r.id, 120) || (url || r.title ? `c:${platform}:${fnv(url || `${r.title}|${published ? published.toISOString() : ''}`)}` : crypto.randomUUID()),
     job_id: str(r.job_id, 120),
@@ -36,8 +37,8 @@ export function cleanContent(r, source) {
   };
 }
 
-export const onRequestGet = handler(async ({ request, db }) => {
-  const q = query(request);
+export const get = async ({ query, db }) => {
+  const q = query;
   const eq = {};
   if (q.status) eq.status = q.status;
   if (q.platform) eq.platform = q.platform;
@@ -45,10 +46,9 @@ export const onRequestGet = handler(async ({ request, db }) => {
   if (q.id) eq.id = q.id;
   const rows = await db.select('contents', { eq, order: ['updated_at', false], limit: Math.min(int(q.limit) || 500, 1000) });
   return { items: rows };
-});
+};
 
-export const onRequestPost = handler(async ({ request, db }) => {
-  const body = await readJson(request);
+export const post = async ({ body, db }) => {
   const rows = Array.isArray(body.rows) ? body.rows : body.row ? [body.row] : [];
   if (!rows.length) throw bad('没有要保存的内容');
   if (rows.length > 1000) throw bad('一次最多 1000 条');
@@ -63,11 +63,11 @@ export const onRequestPost = handler(async ({ request, db }) => {
     }
   }
   return { items: await db.upsert('contents', clean) };
-});
+};
 
-export const onRequestDelete = handler(async ({ request, db }) => {
-  const { id } = query(request);
+export const remove = async ({ query, db }) => {
+  const { id } = query;
   if (!id) throw bad('缺少 id');
   await db.remove('contents', { id });
   return { ok: true };
-});
+};

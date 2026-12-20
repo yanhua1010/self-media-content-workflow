@@ -32,13 +32,13 @@ function paint(root) {
 async function load(root, ctx) {
   st.error = '';
   try { st.items = (await api('ideas')).items; }
-  catch (err) { if (!ctx.onAuthError(err)) st.error = err.message; }
+  catch (err) { st.error = err.message; }
   paint(root);
 }
 
 async function save(ctx, idea, patch) {
   try { const { item } = await api('ideas', { method: 'POST', body: { ...idea, ...patch } }); Object.assign(idea, item); return true; }
-  catch (err) { if (!ctx.onAuthError(err)) toast(err.message); return false; }
+  catch (err) { toast(err.message); return false; }
 }
 
 export function render(root, ctx) {
@@ -74,7 +74,7 @@ export function render(root, ctx) {
       if (act === 'archive' || act === 'restore') { if (await save(ctx, idea, { status: act === 'archive' ? 'archived' : 'new' })) paint(root); }
       if (act === 'del') {
         try { await api('ideas', { method: 'DELETE', query: { id: idea.id } }); st.items = st.items.filter((i) => i !== idea); paint(root); }
-        catch (err) { if (!ctx.onAuthError(err)) toast(err.message); }
+        catch (err) { toast(err.message); }
       }
     });
     root.addEventListener('change', (e) => {

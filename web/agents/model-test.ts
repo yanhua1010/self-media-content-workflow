@@ -1,12 +1,8 @@
-import { checkAccess } from './_auth.ts';
-import { readHeader } from './_input.ts';
 import { resolveModel } from './_model.ts';
 import { jsonResponse } from './_shared.ts';
 
 export async function onRequestPost(context: any) {
   const env = context.env ?? {};
-  const auth = checkAccess(env, readHeader(context, 'x-access-code'));
-  if (!auth.ok) return jsonResponse(auth.status, { error: auth.error });
   let cfg;
   try { cfg = resolveModel(env, context); }
   catch (e) { return jsonResponse(400, { error: (e as Error).message }); }

@@ -1,12 +1,5 @@
-// 内部模块（下划线开头不会注册为路由）：日志、SSE、JSON 响应。
+// 内部模块（下划线开头不会注册为路由）：SSE、JSON 响应。
 // SSE 约定沿用 EdgeOne Makers Agents 推荐协议：ai_response / usage / ping / error_message，最后 [DONE]。
-
-export function createLogger(name: string) {
-  return {
-    log(...args: unknown[]) { console.log(`[${name}][${new Date().toISOString()}]`, ...args); },
-    error(...args: unknown[]) { console.error(`[${name}][${new Date().toISOString()}]`, ...args); },
-  };
-}
 
 export function sseEvent(data: Record<string, unknown>): string {
   return `data: ${JSON.stringify(data)}\n\n`;

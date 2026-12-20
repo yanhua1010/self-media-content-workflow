@@ -56,8 +56,7 @@ function pick(mod, method) {
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const env = loadEnv(); // 每次请求重读，改 .env 不用重启
-  // 没有绑定 Makers PostgreSQL 时，本地用 JSON 文件替身（已在 .gitignore 里忽略 .data/）
-  if (!env.MY_PG_URL && !env.LOCAL_STORE_FILE) env.LOCAL_STORE_FILE = join(ROOT, '.data', 'store.json');
+  env.LOCAL_TRENDS_FILE = join(ROOT, '.data', 'public-trends.json');
   try {
     // 1) agents/<name>.ts → POST /<name>
     const agentFile = join(ROOT, 'agents', `${url.pathname.slice(1)}.ts`);
@@ -91,6 +90,8 @@ const server = createServer(async (req, res) => {
       return sendResponse(res, await handler({ request, env, params: {}, server: { region: 'local' } }));
     }
 
+    if (url.pathname.startsWith('/api/')) { res.writeHead(404); return res.end(); }
+
     // 3) 静态文件
     let file = normalize(join(PUBLIC, decodeURIComponent(url.pathname)));
     if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
@@ -99,9 +100,9 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': MIME[extname(file)] || 'application/octet-stream' });
     res.end(readFileSync(file));
   } catch (e) {
-    console.error(e);
+    console.error('本地请求处理失败');
     if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: e.message }));
+    res.end(JSON.stringify({ error: '本地请求处理失败' }));
   }
 });
 

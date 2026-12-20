@@ -3,7 +3,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseAngles, renderMarkdown, extractSection, readSSE } from '../public/lib.js';
-import { checkAccess } from '../agents/_auth.ts';
 import { anglesSystemPrompt, draftSystemPrompt, PLATFORMS } from '../agents/_prompts.ts';
 import { platforms, text } from '../agents/_input.ts';
 import { resolveModel } from '../agents/_model.ts';
@@ -40,11 +39,14 @@ test('readSSE 区分正常结束和中断', async () => {
   await assert.rejects(readSSE(mk('data: {"type":"error_message"}\n\n'), () => { throw new Error('boom'); }), /boom/);
 });
 
-test('访问口令：未配置时拒绝，错误时 401，正确时放行', () => {
-  assert.equal(checkAccess({}, 'x').status, 503);
-  assert.equal(checkAccess({ ACCESS_CODE: 'abc' }, 'abd').status, 401);
-  assert.equal(checkAccess({ ACCESS_CODE: 'abc' }, '').status, 401);
-  assert.deepEqual(checkAccess({ ACCESS_CODE: 'abc' }, ' abc '), { ok: true });
+test('默认禁止服务端模型，必须显式开启', async () => {
+  const { onRequestGet } = await import('../cloud-functions/api/status.js');
+  const env = { AI_GATEWAY_BASE_URL: 'https://example.org', AI_GATEWAY_API_KEY: crypto.randomUUID(), DEEPSEEK_API_KEY: crypto.randomUUID() };
+  assert.throws(() => resolveModel(env), /自己的 API Key/);
+  assert.equal((await (await onRequestGet({ env })).json()).model, 'none');
+  env.ALLOW_SERVER_MODEL = 'true';
+  assert.equal(resolveModel(env).provider, 'makers-gateway');
+  assert.equal((await (await onRequestGet({ env })).json()).model, 'makers-gateway');
 });
 
 test('系统提示包含仓库 Skill 原文和补充平台规范', () => {
@@ -65,9 +67,9 @@ test('系统提示包含仓库 Skill 原文和补充平台规范', () => {
 test('输入校验与模型选择', () => {
   assert.deepEqual(platforms(['x', 'x', 'tiktok', 'wechat', 'zhihu']), ['x', 'wechat', 'zhihu']);
   assert.equal(text('  ab  ', 1), 'a');
-  assert.equal(resolveModel({ AI_GATEWAY_API_KEY: 'k', AI_GATEWAY_BASE_URL: 'https://g/v1/' }).baseURL, 'https://g/v1');
-  assert.equal(resolveModel({ AI_GATEWAY_API_KEY: 'k', AI_GATEWAY_BASE_URL: 'u' }).model, '@makers/deepseek-v4-flash');
-  assert.equal(resolveModel({ DEEPSEEK_API_KEY: 'k' }).provider, 'deepseek');
+  assert.equal(resolveModel({ ALLOW_SERVER_MODEL: 'true', AI_GATEWAY_API_KEY: 'k', AI_GATEWAY_BASE_URL: 'https://g/v1/' }).baseURL, 'https://g/v1');
+  assert.equal(resolveModel({ ALLOW_SERVER_MODEL: 'true', AI_GATEWAY_API_KEY: 'k', AI_GATEWAY_BASE_URL: 'u' }).model, '@makers/deepseek-v4-flash');
+  assert.equal(resolveModel({ ALLOW_SERVER_MODEL: 'true', DEEPSEEK_API_KEY: 'k' }).provider, 'deepseek');
   assert.throws(() => resolveModel({}), /缺少模型配置/);
 });
 
@@ -96,11 +98,10 @@ test('本机配置优先且不能混用服务端 Key，拒绝非 HTTPS 和本机
 
 test('模型连接测试只发一个输出 token，不回显服务商错误正文', async t => {
   const { onRequestPost } = await import('../agents/model-test.ts');
-  const code = crypto.randomUUID();
   const key = crypto.randomUUID();
   const mock = t.mock.method(globalThis, 'fetch', async () => new Response(key, { status: 401 }));
-  const response = await onRequestPost({ env: { ACCESS_CODE: code }, request: { headers: {
-    'x-access-code': code, 'x-model-base': 'https://example.org', 'x-model-name': 'demo', 'x-model-key': key,
+  const response = await onRequestPost({ request: { headers: {
+    'x-model-base': 'https://example.org', 'x-model-name': 'demo', 'x-model-key': key,
   } } });
   assert.equal(response.status, 502);
   assert.ok(!(await response.text()).includes(key));

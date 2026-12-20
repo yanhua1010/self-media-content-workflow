@@ -53,7 +53,7 @@ export async function render(root, ctx) {
       info.textContent = `更新于 ${fmtDate(feed.fetched_at)} · 公开来源每天 07:00 更新`;
       source = '';
       paint();
-    } catch (err) { if (!ctx.onAuthError(err)) info.textContent = err.message; }
+    } catch (err) { info.textContent = err.message; }
     finally { button.disabled = false; }
   }
   button.onclick = () => load(true);
@@ -72,7 +72,7 @@ export async function render(root, ctx) {
       saved.set(item.id, idea);
       if (btn.hasAttribute('data-write')) ctx.writeFromIdea(idea);
       else { btn.textContent = '已收藏'; toast('已收藏到创意池'); }
-    } catch (err) { if (!ctx.onAuthError(err)) toast(err.message); }
+    } catch (err) { toast(err.message); }
     finally { btn.disabled = btn.hasAttribute('data-save') && saved.has(item.id); }
   };
   await load(false);

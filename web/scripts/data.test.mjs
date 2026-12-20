@@ -1,62 +1,56 @@
-// 数据层：本地文件存储、看板聚合、CSV、平台别名、示例数据、内容接口
+import 'fake-indexeddb/auto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { getStore, storageKind } from '../cloud-functions/_lib/store.js';
-import { buildSampleData, seedSample, clearSample } from '../cloud-functions/_lib/sample.js';
+import { openStore, validateBackup } from '../public/local/store.js';
+import { buildSampleData, seedSample, clearSample } from '../public/local/examples.js';
 import { buildDashboard, parseCSV, csvToRecords, extractTitle, sortRows, fmtNum } from '../public/data.js';
 import { normalizePlatform } from '../public/platforms.js';
 import { lineChart } from '../public/chart.js';
-import * as contentsApi from '../cloud-functions/api/contents.js';
+import * as contentsApi from '../public/local/contents.js';
 
-const tmp = () => { const d = mkdtempSync(join(tmpdir(), 'wren-')); return { dir: d, file: join(d, 'store.json') }; };
-
-test('storageKind 按环境变量选择存储', () => {
-  assert.equal(storageKind({ MY_PG_URL: 'u', MY_PG_SECRET_KEY: 'k' }), 'makers-pg');
-  assert.equal(storageKind({ LOCAL_STORE_FILE: '/tmp/x' }), 'local-file');
-  assert.equal(storageKind({}), 'none');
+test('JSON 备份隔离浏览器，拒绝不安全链接和重复主键且回滚', async () => {
+  const a = await openStore(crypto.randomUUID());
+  const b = await openStore(crypto.randomUUID());
+  await seedSample(a);
+  const tables = await a.snapshot();
+  assert.equal((await b.select('ideas')).length, 0);
+  await b.replace(validateBackup({ version: 1, tables }));
+  assert.deepEqual(await b.snapshot(), tables);
+  tables.ideas.push(tables.ideas[0]);
+  await assert.rejects(b.replace(tables));
+  assert.equal((await b.select('ideas')).length, 2);
+  tables.ideas[0].url = 'javascript:void(0)';
+  assert.throws(() => validateBackup({ version: 1, tables }));
 });
 
-test('getStore 未绑定数据库时返回 503 提示', async () => {
-  await assert.rejects(getStore({}), (e) => e.status === 503 && /PostgreSQL/.test(e.message));
-});
-
-test('本地文件存储：upsert / select / update / remove，保留 created_at', async () => {
-  const { dir, file } = tmp();
-  try {
-    const db = await getStore({ LOCAL_STORE_FILE: file });
-    const [a] = await db.upsert('ideas', { id: 'i1', title: 'A' });
-    assert.equal(a.status, 'new');
-    assert.ok(a.created_at);
-    await new Promise((r) => setTimeout(r, 5));
-    const [b] = await db.upsert('ideas', { id: 'i1', title: 'B' });
-    assert.equal(b.created_at, a.created_at);
-    await db.upsert('ideas', [{ id: 'i2', title: 'C', status: 'used' }, { id: 'i3', title: 'D' }]);
-    assert.equal((await db.select('ideas', { eq: { status: 'new' } })).length, 2);
-    assert.deepEqual((await db.select('ideas', { order: ['title', false], limit: 2 })).map((r) => r.title), ['D', 'C']);
-    await db.update('ideas', { status: 'archived' }, { id: 'i3' });
-    assert.equal((await db.select('ideas', { eq: { id: 'i3' } }))[0].status, 'archived');
-    assert.equal(await db.remove('ideas', { id: 'i2' }), 1);
-    await assert.rejects(db.remove('ideas', {}), /过滤条件/);
-    await assert.rejects(db.upsert('ideas', { title: 'no id' }), /主键/);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+test('IndexedDB：upsert / select / update / remove，保留 created_at', async () => {
+  const db = await openStore(crypto.randomUUID());
+  const [a] = await db.upsert('ideas', { id: 'i1', title: 'A' });
+  assert.equal(a.status, 'new');
+  assert.ok(a.created_at);
+  await new Promise((r) => setTimeout(r, 5));
+  const [b] = await db.upsert('ideas', { id: 'i1', title: 'B' });
+  assert.equal(b.created_at, a.created_at);
+  await db.upsert('ideas', [{ id: 'i2', title: 'C', status: 'used' }, { id: 'i3', title: 'D' }]);
+  assert.equal((await db.select('ideas', { eq: { status: 'new' } })).length, 2);
+  assert.deepEqual((await db.select('ideas', { order: ['title', false], limit: 2 })).map((r) => r.title), ['D', 'C']);
+  await db.update('ideas', { status: 'archived' }, { id: 'i3' });
+  assert.equal((await db.select('ideas', { eq: { id: 'i3' } }))[0].status, 'archived');
+  assert.equal(await db.remove('ideas', { id: 'i2' }), 1);
+  await assert.rejects(db.remove('ideas', {}), /过滤条件/);
+  await assert.rejects(db.upsert('ideas', { title: 'no id' }), /主键/);
 });
 
 test('示例数据可填充、可只清除示例行', async () => {
-  const { dir, file } = tmp();
-  try {
-    const db = await getStore({ LOCAL_STORE_FILE: file });
-    await db.upsert('contents', { id: 'real', platform: 'x', status: 'published', title: '真实' });
-    const n = await seedSample(db, new Date('2026-12-20T00:00:00Z'));
-    assert.equal(n.accounts, 5);
-    assert.ok((await db.select('contents', {})).length > 10);
-    await clearSample(db);
-    const left = await db.select('contents', {});
-    assert.deepEqual(left.map((r) => r.id), ['real']);
-    assert.equal((await db.select('accounts', {})).length, 0);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  const db = await openStore(crypto.randomUUID());
+  await db.upsert('contents', { id: 'real', platform: 'x', status: 'published', title: '真实' });
+  const n = await seedSample(db, new Date('2026-12-20T00:00:00Z'));
+  assert.equal(n.accounts, 5);
+  assert.ok((await db.select('contents', {})).length > 10);
+  await clearSample(db);
+  const left = await db.select('contents', {});
+  assert.deepEqual(left.map((r) => r.id), ['real']);
+  assert.equal((await db.select('accounts', {})).length, 0);
 });
 
 test('buildDashboard 汇总粉丝增长、发布数、阅读和互动率', () => {
@@ -142,29 +136,24 @@ test('lineChart 空数据显示提示，有数据输出 SVG', () => {
   assert.equal(fmtNum(12345), '1.2万');
 });
 
-test('contents 接口：口令、导入去重、preserve 不覆盖发布信息', async () => {
-  const { dir, file } = tmp();
-  const env = { ACCESS_CODE: 'c', LOCAL_STORE_FILE: file };
-  const call = (method, body, q = '') => contentsApi[`onRequest${method[0]}${method.slice(1).toLowerCase()}`]({
-    env, request: new Request(`http://x/api/contents${q}`, { method, headers: { 'x-access-code': 'c', 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }),
-  }).then(async (r) => ({ status: r.status, data: await r.json() }));
-  try {
-    const denied = await contentsApi.onRequestGet({ env, request: new Request('http://x/api/contents') });
-    assert.equal(denied.status, 401);
-    const rows = [{ platform: '小红书', title: 'A', url: 'https://a', views: '1,000' }];
-    await call('POST', { rows, source: 'csv' });
-    await call('POST', { rows, source: 'csv' });
-    let { data } = await call('GET');
-    assert.equal(data.items.length, 1);
-    assert.equal(data.items[0].views, 1000);
-    assert.equal(data.items[0].status, 'published');
-    await call('POST', { row: { id: 'j:x', platform: 'x', body: 'v1' } });
-    await call('POST', { row: { id: 'j:x', platform: 'x', body: 'v1', url: 'https://x.com/1', views: 5 } });
-    await call('POST', { preserve: true, row: { id: 'j:x', platform: 'x', body: 'v2' } });
-    ({ data } = await call('GET', null, '?id=j:x'));
-    assert.equal(data.items[0].body, 'v2');
-    assert.equal(data.items[0].status, 'published');
-    assert.equal(data.items[0].views, 5);
-    assert.equal((await call('POST', { row: { platform: '火星' } })).status, 400);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+test('内容库导入去重、preserve 不覆盖发布信息', async () => {
+  const db = await openStore(crypto.randomUUID());
+  const call = async (method, body, q = '') => ({
+    data: await contentsApi[method.toLowerCase()]({ db, body, query: Object.fromEntries(new URLSearchParams(q)) }),
+  });
+  const rows = [{ platform: '小红书', title: 'A', url: 'https://a', views: '1,000' }];
+  await call('POST', { rows, source: 'csv' });
+  await call('POST', { rows, source: 'csv' });
+  let { data } = await call('GET');
+  assert.equal(data.items.length, 1);
+  assert.equal(data.items[0].views, 1000);
+  assert.equal(data.items[0].status, 'published');
+  await call('POST', { row: { id: 'j:x', platform: 'x', body: 'v1' } });
+  await call('POST', { row: { id: 'j:x', platform: 'x', body: 'v1', url: 'https://x.com/1', views: 5 } });
+  await call('POST', { preserve: true, row: { id: 'j:x', platform: 'x', body: 'v2' } });
+  ({ data } = await call('GET', null, '?id=j:x'));
+  assert.equal(data.items[0].body, 'v2');
+  assert.equal(data.items[0].status, 'published');
+  assert.equal(data.items[0].views, 5);
+  await assert.rejects(call('POST', { row: { platform: '火星' } }), /不支持/);
 });

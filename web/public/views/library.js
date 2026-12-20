@@ -45,7 +45,7 @@ function paint(root) {
 async function load(root, ctx) {
   st.error = '';
   try { st.items = (await api('contents', { query: { limit: 1000 } })).items; }
-  catch (err) { if (!ctx.onAuthError(err)) st.error = err.message; }
+  catch (err) { st.error = err.message; }
   paint(root);
 }
 

@@ -1,26 +1,18 @@
+import 'fake-indexeddb/auto';
+import { openStore } from '../public/local/store.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { onRequestPost as saveIdea } from '../cloud-functions/api/ideas.js';
-import { onRequestPost as saveContent } from '../cloud-functions/api/contents.js';
-import { onRequestGet as dashboard } from '../cloud-functions/api/dashboard.js';
+import { post as saveIdea } from '../public/local/ideas.js';
+import { post as saveContent } from '../public/local/contents.js';
+import { get as dashboard } from '../public/local/dashboard.js';
 import { onRequestPost as angles } from '../agents/angles.ts';
 import { onRequestPost as draft } from '../agents/draft.ts';
 import { readSSE, parseAngles } from '../public/lib.js';
 import { buildDashboard } from '../public/data.js';
 
 test('从收藏到多平台写稿、标记发布、回查看板，所有模型请求都使用本机配置', async t => {
-  const dir = await mkdtemp(tmpdir() + '/wren-');
-  t.after(() => rm(dir, { recursive: true }));
-  const env = { LOCAL_STORE_FILE: dir + '/db', ACCESS_CODE: crypto.randomUUID(), DEEPSEEK_API_KEY: crypto.randomUUID() };
-  const headers = { 'x-access-code': env.ACCESS_CODE };
-  const send = async (fn, body) => {
-    const request = new Request('https://example.org', { headers, method: body ? 'POST' : 'GET', body: JSON.stringify(body) });
-    const res = await fn({ env, request });
-    assert.ok(res.ok);
-    return res.json();
-  };
+  const db = await openStore(crypto.randomUUID());
+  const send = (fn, body) => fn({ db, body, query: {} });
   const key = crypto.randomUUID();
   const mock = t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url, 'https://example.org/v1/chat/completions');
@@ -30,7 +22,7 @@ test('从收藏到多平台写稿、标记发布、回查看板，所有模型�
     return new Response('data: ' + JSON.stringify({ choices: [{ delta: { content } }] }) + '\n\ndata: [DONE]\n\n');
   });
   const generate = async (fn, body) => {
-    const response = await fn({ env, request: { body, headers: { ...headers, 'x-model-key': key, 'x-model-name': 'demo', 'x-model-base': 'https://example.org/v1' } } });
+    const response = await fn({ env: {}, request: { body, headers: { 'x-model-key': key, 'x-model-name': 'demo', 'x-model-base': 'https://example.org/v1' } } });
     let text = '';
     assert.ok(await readSSE(response, event => {
       assert.notEqual(event.type, 'error_message');

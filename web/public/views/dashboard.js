@@ -98,7 +98,7 @@ function paint(root, ctx) {
 async function load(root, ctx) {
   st.error = '';
   try { st.raw = await api('dashboard', { query: { days: 90 } }); }
-  catch (err) { if (!ctx.onAuthError(err)) st.error = err.message; }
+  catch (err) { st.error = err.message; }
   paint(root, ctx);
 }
 
@@ -141,7 +141,7 @@ export function render(root, ctx) {
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (act === 'sync-x') {
         try { toast(await syncX(e.target)); reload(); }
-        catch (err) { if (!ctx.onAuthError(err)) toast(err.message); }
+        catch (err) { toast(err.message); }
       }
       if (act === 'add-account') openAccountForm(ctx, reload);
       if (act === 'add-content') openContentEditor(ctx, {}, reload);
@@ -152,7 +152,7 @@ export function render(root, ctx) {
           await api('sample', { method: act === 'sample' ? 'POST' : 'DELETE' });
           toast(act === 'sample' ? '已填充示例数据（带“示例”标记）' : '已清除示例数据');
           reload();
-        } catch (err) { if (!ctx.onAuthError(err)) toast(err.message); }
+        } catch (err) { toast(err.message); }
       }
     });
     $('[data-ctl=platform]', root).addEventListener('change', (e) => { st.platform = e.target.value; paint(root, ctx); });

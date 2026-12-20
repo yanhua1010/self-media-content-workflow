@@ -1,9 +1,10 @@
+import { bindUserMenu } from './profile.js';
 import { PLATFORM_LIST, PLATFORM_GROUPS, PLATFORM_KEYS, DEFAULT_PLATFORMS } from './platforms.js';
 import { localModel, modelHeaders } from './models.js';
 import { BRAND, LOGO_SVG } from './brand.js';
 import { PLATFORMS, parseAngles, renderMarkdown, extractSection, readSSE, escapeHtml, upsertHistory } from './lib.js';
 import { extractTitle } from './data.js';
-import { api, LS, getCode } from './api.js';
+import { api, LS } from './api.js';
 import { $, $$, toast } from './ui.js';
 import * as dashboardView from './views/dashboard.js';
 import * as trendsView from './views/trends.js';
@@ -63,14 +64,14 @@ async function refreshModel() {
   const custom = localModel();
   state.model = custom ? { model: custom.model, provider: 'custom' } : null;
   renderTopbar();
-  if (custom || !getCode()) return;
+  if (custom) return;
   try {
     const s = await api('status');
-    if (getCode() && !localModel() && s.model_name) {
+    if (!localModel() && s.model_name) {
       state.model = { model: s.model_name, provider: s.model };
       renderTopbar();
     }
-  } catch (err) { handleAuthError(err); }
+  } catch { /* 默认使用本机配置 */ }
 }
 
 function renderTopbar() {
@@ -86,10 +87,7 @@ function renderTopbar() {
     m.innerHTML = '<span class="dot"></span><span class="label">模型未配置</span>';
   }
 
-  const a = $('#st-access');
-  a.className = `status ${getCode() ? 'ok' : 'warn'}`;
-  a.innerHTML = `<span class="dot"></span>${getCode() ? '已解锁' : '未解锁'}`;
-
+  $('#gen').innerHTML = state.model ? '生成方向 <span class="kbd">⌘↵</span>' : '去设置配置模型';
   const running = Object.values(state.job.runs).filter((r) => r.status === 'run').length;
   const total = Object.keys(state.job.runs).length;
   const act = $('#st-activity');
@@ -110,14 +108,12 @@ function route() {
   else renderIdeaRef();
   renderTopbar();
   window.scrollTo(0, 0);
+  if (location.hash === '#/settings?profile') $('#nickname')?.focus();
 }
 
 // 传给各视图的能力
 const ctx = {
   refreshModel,
-  onAuthError: (err) => handleAuthError(err),
-  openLock: (msg) => openLock(msg),
-  clearCode: () => { localStorage.removeItem(LS.code); refreshModel(); toast('已清除口令'); },
   applyTheme: () => applyTheme(),
   openJob: (id) => openHistory(id),
   writeFromIdea: (idea) => writeFromIdea(idea),
@@ -169,55 +165,19 @@ async function markIdeaUsed(job) {
   } catch { /* 不影响写作 */ }
 }
 
-// ---------- 口令 ----------
-function openLock(msg) {
-  $('#lock').hidden = false;
-  $('#lock-msg').textContent = msg || '';
-  $('#lock-input').value = '';
-  setTimeout(() => $('#lock-input').focus(), 30);
-}
-function closeLock() { $('#lock').hidden = true; }
-async function verifyCode(code) {
-  const res = await fetch('/api/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.ok) throw new Error(data.error || `校验失败（${res.status}）`);
-}
-async function submitLock(e) {
-  e.preventDefault();
-  const code = $('#lock-input').value.trim();
-  if (!code) { $('#lock-msg').textContent = '请输入口令'; return; }
-  $('#lock-submit').disabled = true;
-  try {
-    await verifyCode(code);
-    localStorage.setItem(LS.code, code);
-    closeLock();
-    toast('已解锁');
-    refreshModel();
-    if (VIEWS[state.view]) { $(`#view-${state.view}`).dataset.loaded = ''; VIEWS[state.view].render($(`#view-${state.view}`), ctx); }
-  } catch (err) {
-    $('#lock-msg').textContent = err.message;
-  } finally {
-    $('#lock-submit').disabled = false;
-  }
-}
-
-function handleAuthError(err) {
-  if (err.status === 401 || err.status === 503) {
-    if (err.status === 401) localStorage.removeItem(LS.code);
-    openLock(err.message);
-    renderTopbar();
-    return true;
-  }
-  return false;
+function needsModel() {
+  if (localModel() || (state.model && state.model.provider !== 'custom')) return false;
+  location.hash = '#/settings';
+  toast('请填写自己的 API Key 并保存模型');
+  return true;
 }
 
 async function callAgent(path, body, signal) {
   const res = await fetch(path, {
-    method: 'POST',
+    method: 'POST', redirect: 'error',
     headers: {
       'Content-Type': 'application/json',
       'makers-conversation-id': state.job.id, // Makers 约定：每个 Agent 请求都带会话 ID
-      'x-access-code': getCode(),
       ...modelHeaders(),
     },
     body: JSON.stringify(body),
@@ -256,10 +216,10 @@ function updateCount() { $('#count').textContent = `${$('#material').value.lengt
 
 // ---------- 第 3 步：方向 ----------
 async function generateAngles() {
+  if (needsModel()) return;
   const input = readInput();
   if (!input.material) { toast('先输入选题或素材'); $('#material').focus(); return; }
   if (!input.platforms.length) { toast('至少选择一个平台'); return; }
-  if (!getCode()) { openLock(); return; }
   localStorage.setItem(LS.input, JSON.stringify(input));
 
   stopAll();
@@ -286,7 +246,7 @@ async function generateAngles() {
     if (!job.angles.length) throw new Error('模型没有按格式返回方向，请重试');
     job.anglesError = '';
   } catch (err) {
-    if (err.name !== 'AbortError' && !handleAuthError(err)) job.anglesError = err.message;
+    if (err.name !== 'AbortError') job.anglesError = err.message;
   } finally {
     if (state.job === job) {
       state.anglesBusy = false;
@@ -336,6 +296,7 @@ function selectAngle(i) {
 
 // ---------- 第 4 步：结果 ----------
 function startDrafts() {
+  if (needsModel()) return;
   const job = state.job;
   const angle = job.angles[job.selected];
   if (!angle) return;
@@ -376,7 +337,7 @@ async function runDraft(p) {
     r.status = 'ok';
   } catch (err) {
     if (ctrl.signal.aborted || err.name === 'AbortError') r.status = 'stop';
-    else { r.status = 'err'; r.error = err.message; handleAuthError(err); }
+    else { r.status = 'err'; r.error = err.message; }
   }
   if (state.job !== job || state.ctrls[p] !== ctrl) return;
   delete state.ctrls[p];
@@ -540,17 +501,13 @@ function bind() {
     if (btn.dataset.act === 'copy-body') copy(extractSection(r.text), `${PLATFORMS[p].label}正文`);
     if (btn.dataset.act === 'copy-all') copy(r.text, `${PLATFORMS[p].label}全部内容`);
     if (btn.dataset.act === 'stop') state.ctrls[p]?.abort();
-    if (btn.dataset.act === 'retry') runDraft(p);
+    if (btn.dataset.act === 'retry' && !needsModel()) runDraft(p);
   });
 
-  $('#st-access').addEventListener('click', () => openLock());
   $('#idea-ref').addEventListener('click', (e) => {
     if (e.target.closest('[data-act=unlink-idea]')) { state.job.idea = null; renderIdeaRef(); }
   });
 
-  $('#lock-form').addEventListener('submit', submitLock);
-  $('#lock-cancel').addEventListener('click', closeLock);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#lock').hidden) closeLock(); });
 }
 
 function renderPlatformPicker() {
@@ -567,9 +524,11 @@ function renderBrand() {
 
 function init() {
   renderBrand();
+  localStorage.removeItem('studio_access_code');
   renderPlatformPicker();
   applyTheme();
   bind();
+  bindUserMenu();
   try {
     const saved = JSON.parse(localStorage.getItem(LS.input) || 'null');
     if (saved) state.job = { ...state.job, material: saved.material || '', note: saved.note || '', platforms: saved.platforms?.filter((p) => ORDER.includes(p)).length ? saved.platforms.filter((p) => ORDER.includes(p)) : [...DEFAULT_PLATFORMS] };
@@ -581,7 +540,6 @@ function init() {
   route();
   refreshModel();
   window.addEventListener('storage', e => { if (e.key === 'wren_model') refreshModel(); });
-  if (!getCode()) openLock();
 }
 
 init();

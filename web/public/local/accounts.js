@@ -1,6 +1,6 @@
-// /api/accounts —— 平台账号。保存时同时写入当天的粉丝快照，用于看板趋势。
-import { handler, query, readJson, bad, int, str } from '../_lib/http.js';
-import { normalizePlatform } from '../_lib/platforms.js';
+// 本机数据 accounts —— 平台账号。保存时同时写入当天的粉丝快照，用于看板趋势。
+import { bad, int, str } from './values.js';
+import { normalizePlatform } from '../platforms.js';
 
 export function accountId(platform, handle) {
   return `${platform}:${String(handle).trim().replace(/^@/, '').toLowerCase()}`;
@@ -10,16 +10,15 @@ export function todayISO(d = new Date()) {
   return d.toISOString().slice(0, 10);
 }
 
-export const onRequestGet = handler(async ({ db }) => {
+export const get = async ({ db }) => {
   const [accounts, snapshots] = await Promise.all([
     db.select('accounts', { order: ['platform', true] }),
     db.select('snapshots', { order: ['date', true] }),
   ]);
   return { items: accounts, snapshots };
-});
+};
 
-export const onRequestPost = handler(async ({ request, db }) => {
-  const body = await readJson(request);
+export const post = async ({ body, db }) => {
   const rows = Array.isArray(body.rows) ? body.rows : [body];
   const accounts = new Map();
   const snaps = [];
@@ -42,12 +41,12 @@ export const onRequestPost = handler(async ({ request, db }) => {
   const saved = await db.upsert('accounts', [...accounts.values()].map(({ _date, ...a }) => a));
   if (snaps.length) await db.upsert('snapshots', snaps);
   return { items: saved, snapshots: snaps.length };
-});
+};
 
-export const onRequestDelete = handler(async ({ request, db }) => {
-  const { id } = query(request);
+export const remove = async ({ query, db }) => {
+  const { id } = query;
   if (!id) throw bad('缺少 id');
   await db.remove('accounts', { id });
   await db.remove('snapshots', { account_id: id });
   return { ok: true };
-});
+};

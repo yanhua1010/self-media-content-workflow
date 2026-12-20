@@ -1,10 +1,10 @@
-// /api/ideas —— 创意池：从热点收藏或手动添加。
-import { handler, query, readJson, bad, str } from '../_lib/http.js';
+// 本机数据 ideas —— 创意池：从热点收藏或手动添加。
+import { bad, str } from './values.js';
 
-export const onRequestGet = handler(async ({ db }) => ({ items: await db.select('ideas', { order: ['created_at', false] }) }));
+export const get = async ({ db }) => ({ items: await db.select('ideas', { order: ['created_at', false] }) });
 
-export const onRequestPost = handler(async ({ request, db }) => {
-  const b = await readJson(request);
+export const post = async ({ body, db }) => {
+  const b = body;
   const title = str(b.title, 300)?.trim();
   if (!title) throw bad('缺少标题');
   // 热点重复收藏时保留用户备注和归档状态。
@@ -20,11 +20,11 @@ export const onRequestPost = handler(async ({ request, db }) => {
   };
   const [saved] = await db.upsert('ideas', row);
   return { item: saved };
-});
+};
 
-export const onRequestDelete = handler(async ({ request, db }) => {
-  const { id } = query(request);
+export const remove = async ({ query, db }) => {
+  const { id } = query;
   if (!id) throw bad('缺少 id');
   await db.remove('ideas', { id });
   return { ok: true };
-});
+};

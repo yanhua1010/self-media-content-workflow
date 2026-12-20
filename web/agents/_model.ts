@@ -20,6 +20,7 @@ export function resolveModel(env: Record<string, string | undefined>, context?: 
     return { baseURL: validateBase(base), apiKey, model, provider: 'custom' };
   }
   const e = env ?? {};
+  if (e.ALLOW_SERVER_MODEL !== 'true') throw new Error('缺少模型配置，请在设置中填写自己的 API Key');
   if (e.AI_GATEWAY_API_KEY?.trim() && e.AI_GATEWAY_BASE_URL?.trim()) {
     return {
       baseURL: e.AI_GATEWAY_BASE_URL.trim().replace(/\/+$/, ''),

@@ -9,11 +9,6 @@
       "maxDuration": 30
     }
   },
-  "integrations": {
-    "postgres": {
-      "migrations": "db/migrations"
-    }
-  },
   "schedules": [
     {
       "name": "daily-trends",

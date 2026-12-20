@@ -1,5 +1,4 @@
 import { presets, localModel, modelHeaders } from '../models.js';
-import { getCode } from '../api.js';
 import { $, toast } from '../ui.js';
 
 export function renderModel(panel, ctx) {
@@ -40,7 +39,7 @@ export function renderModel(panel, ctx) {
   $('[data-clear]', panel).onclick = () => {
     localStorage.removeItem('wren_model');
     key.value = '';
-    result.textContent = '已清除本机配置，使用服务端默认模型';
+    result.textContent = '已清除本机模型和 Key';
     ctx.refreshModel();
   };
   $('[data-apply]', panel).onclick = () => {
@@ -59,7 +58,7 @@ export function renderModel(panel, ctx) {
     let name = config.model;
     try {
       const response = await fetch('/model-test', {
-        method: 'POST', headers: { 'x-access-code': getCode(), 'makers-conversation-id': crypto.randomUUID(),
+        method: 'POST', redirect: 'error', headers: { 'makers-conversation-id': crypto.randomUUID(),
           'Content-Type': 'application/json', ...modelHeaders(config) }, body: '{}',
       });
       const data = await response.json();
@@ -67,7 +66,7 @@ export function renderModel(panel, ctx) {
       if (!response.ok) throw Object.assign(new Error(data.error), { status: response.status });
       result.textContent = `${name} 连接成功`;
     } catch (err) {
-      if (!ctx.onAuthError(err)) result.textContent = `${name} 连接失败 · ${err.message}`;
+      result.textContent = `${name} 连接失败 · ${err.message}`;
     } finally { test.disabled = false; }
   };
 }

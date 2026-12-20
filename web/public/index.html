@@ -39,10 +39,7 @@
     <a class="nav-item" data-view="settings" href="#/settings">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>设置
     </a>
-    <div class="sidebar-foot">
-      <span>规则来自 self-media Skills</span>
-      <a href="https://github.com/yanhua1010/self-media-content-workflow" target="_blank" rel="noopener">GitHub 仓库 ↗</a>
-    </div>
+    <div class="sidebar-foot" id="user-menu"></div>
   </aside>
   <div class="scrim" id="scrim"></div>
 
@@ -53,7 +50,9 @@
       <span class="grow"></span>
       <span class="status busy" id="st-activity" hidden></span>
       <span class="status model" id="st-model"></span>
-      <button class="status" id="st-access" title="访问口令"></button>
+      <a class="repo-link" href="https://github.com/yanhua1010/self-media-content-workflow" target="_blank" rel="noopener noreferrer" aria-label="GitHub 仓库" title="GitHub 仓库">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 22v-3.6c0-1 .3-1.8.9-2.3-4-.4-7-1.8-7-7 0-1.5.5-2.7 1.5-3.7-.3-.9-.4-2.1.2-3.5 1.7 0 3.2.9 4.2 1.6a15 15 0 0 1 6.4 0c1-.7 2.5-1.6 4.2-1.6.6 1.4.5 2.6.2 3.5 1 1 1.5 2.2 1.5 3.7 0 5.2-3 6.6-7 7 .6.5.9 1.3.9 2.3V22M9 19c-5 1.5-4-2.5-7-3"/></svg>
+      </a>
     </header>
 
     <!-- 新建文案 -->
@@ -124,16 +123,6 @@
   </div>
 </div>
 
-<div class="overlay" id="lock" hidden>
-  <form class="dialog" id="lock-form" role="dialog" aria-labelledby="lock-title">
-    <header><h2 id="lock-title">输入访问口令</h2><p>部署者设置了访问口令，避免模型额度被他人消耗。</p></header>
-    <div class="body">
-      <input type="password" id="lock-input" autocomplete="current-password" placeholder="访问口令">
-      <div class="msg" id="lock-msg"></div>
-    </div>
-    <footer><button type="button" class="btn" id="lock-cancel">稍后</button><button class="btn primary" id="lock-submit" type="submit">验证</button></footer>
-  </form>
-</div>
 <div class="toast" id="toast" hidden></div>
 
 <script type="module" src="app.js"></script>

@@ -1,49 +1,50 @@
-import { readSettings } from '../api/settings.js';
-import { fetchTrends, SOURCES, matchKeywords } from './trends.js';
+import { fetchTrends } from './trends.js';
 
-const key = 'trends_cache';
 const pending = new Map();
+const empty = () => ({ fetched_at: null, sources: [], items: [] });
 
-export async function cached(db) {
-  const [row] = await db.select('settings', { eq: { key } });
-  return row?.value || { fetched_at: null, sources: [], items: [] };
-}
-
-export async function displayFeed(db, feed) {
-  const { keywords, sources } = await readSettings(db);
+// 只写所有用户共用的公开源。用户关键词、X、个人订阅不进入共享缓存。
+async function cache(env) {
+  if (env.LOCAL_TRENDS_FILE) {
+    const fs = await import('node:fs/promises');
+    const { dirname } = await import('node:path');
+    const file = env.LOCAL_TRENDS_FILE;
+    return {
+      async read() {
+        try { return JSON.parse(await fs.readFile(file, 'utf8')); }
+        catch (err) { if (err.code === 'ENOENT') return null; throw err; }
+      },
+      async write(feed) {
+        await fs.mkdir(dirname(file), { recursive: true });
+        await fs.writeFile(file + '.tmp', JSON.stringify(feed));
+        await fs.rename(file + '.tmp', file);
+      },
+    };
+  }
+  const { getStore } = await import('@edgeone/pages-blob');
+  const store = getStore({ name: 'wren-trends', consistency: 'strong' });
   return {
-    ...feed,
-    sources: feed.sources.filter(s => sources[s.key] !== false),
-    items: feed.items.filter(i => sources[i.source] !== false)
-      .map(i => ({ ...i, matched: matchKeywords(i, keywords) }))
-      .sort((a, b) => b.matched.length - a.matched.length),
+    read: () => store.get('daily.json', { type: 'json' }),
+    write: feed => store.set('daily.json', JSON.stringify(feed)),
   };
 }
 
-// 同一实例合并并发刷新。跨实例通过持久化的抓取时间节流。
-export function refresh({ db, env }, cron = false) {
-  const scope = env.LOCAL_STORE_FILE || env.MY_PG_URL;
-  if (!pending.has(scope)) pending.set(scope, update(db, env, cron).finally(() => pending.delete(scope)));
+export async function cached(env) {
+  return (await (await cache(env)).read()) || empty();
+}
+
+export function refresh(env, cron = false) {
+  const scope = env.LOCAL_TRENDS_FILE || 'daily';
+  if (!pending.has(scope)) pending.set(scope, update(env, cron).finally(() => pending.delete(scope)));
   return pending.get(scope);
 }
 
-async function update(db, env, cron) {
-  const old = await cached(db);
-  const remaining = (cron ? 1800 : 60) - Math.floor((Date.now() - Date.parse(old.fetched_at)) / 1000);
+async function update(env, cron) {
+  const storage = await cache(env);
+  const old = await storage.read();
+  const remaining = (cron ? 1800 : 60) - Math.floor((Date.now() - Date.parse(old?.fetched_at)) / 1000);
   if (remaining > 0) return { ...old, retry_after: remaining };
-  const settings = await readSettings(db);
-  // 无口令的定时入口不能触发需要令牌的 X 查询。
-  const only = Object.keys(SOURCES).filter(k => settings.sources[k] !== false && !(cron && k === 'x'));
-  const feed = await fetchTrends({ env, settings, only });
-  if (cron && settings.sources.x !== false) {
-    const x = old.sources.find(s => s.key === 'x');
-    if (env.X_BEARER_TOKEN && x?.ok) {
-      feed.sources.push({ ...x, cached_at: x.cached_at || old.fetched_at });
-      feed.items.push(...old.items.filter(i => i.source === 'x'));
-    } else {
-      feed.sources.push({ key: 'x', label: SOURCES.x.label, ok: false, unconfigured: !env.X_BEARER_TOKEN, error: '请手动刷新' });
-    }
-  }
-  await db.upsert('settings', { key, value: feed });
+  const feed = await fetchTrends({ settings: { sources: { x: false }, subreddits: ['SideProject', 'indiehackers', 'SaaS', 'ChatGPT'] } });
+  await storage.write(feed);
   return feed;
 }
