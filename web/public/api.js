@@ -18,3 +18,13 @@ export async function api(path, { method = 'GET', body, query } = {}) {
   }
   return data;
 }
+
+export async function syncX(button, handle) {
+  const text = button.textContent;
+  button.disabled = true;
+  button.textContent = '同步中…';
+  try {
+    const result = await api('x-sync', { method: 'POST', body: { handle } });
+    return `@${result.handle} 已同步 · ${result.followers} 粉丝 · ${result.count} 条帖子`;
+  } finally { button.disabled = false; button.textContent = text; }
+}

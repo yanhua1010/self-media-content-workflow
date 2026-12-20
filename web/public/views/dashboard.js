@@ -3,7 +3,7 @@ import { PLATFORMS, PLATFORM_LIST } from '../platforms.js';
 import { escapeHtml } from '../lib.js';
 import { buildDashboard, sortRows, fmtNum, fmtPct, delta } from '../data.js';
 import { lineChart } from '../chart.js';
-import { api } from '../api.js';
+import { syncX, api } from '../api.js';
 import { $, toast, pdot, fmtDate } from '../ui.js';
 import { openAccountForm, openContentEditor, openImport } from './forms.js';
 
@@ -110,6 +110,7 @@ export function render(root, ctx) {
         <div class="head-tools">
           <select data-ctl="platform" aria-label="平台"><option value="all">全部平台</option>${PLATFORM_LIST.map((p) => `<option value="${p.key}">${p.label}</option>`).join('')}</select>
           <span class="seg" data-seg="days">${[7, 30, 90].map((d) => `<button data-v="${d}" aria-pressed="${st.days === d}">${d} 天</button>`).join('')}</span>
+          <button class="btn sm" data-act="sync-x">同步 X</button>
           <button class="btn sm" data-act="import">导入 CSV</button>
           <button class="btn sm" data-act="add-content">添加内容</button>
           <button class="btn sm primary" data-act="add-account">录入账号</button>
@@ -138,6 +139,10 @@ export function render(root, ctx) {
         return;
       }
       const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'sync-x') {
+        try { toast(await syncX(e.target)); reload(); }
+        catch (err) { if (!ctx.onAuthError(err)) toast(err.message); }
+      }
       if (act === 'add-account') openAccountForm(ctx, reload);
       if (act === 'add-content') openContentEditor(ctx, {}, reload);
       if (act === 'import') openImport(ctx, reload);

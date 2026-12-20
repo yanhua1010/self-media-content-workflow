@@ -3,7 +3,7 @@ import { renderModel } from './model.js';
 import { PLATFORMS } from '../platforms.js';
 import { escapeHtml } from '../lib.js';
 import { fmtNum } from '../data.js';
-import { api, getCode, LS } from '../api.js';
+import { syncX, api, getCode, LS } from '../api.js';
 import { $, toast, pdot, fmtDate } from '../ui.js';
 import { openAccountForm } from './forms.js';
 
@@ -60,12 +60,12 @@ function paint(root, ctx) {
       ${row('热点源', '关掉不想看的来源。抓取失败的来源会在热点页标出，不影响其他来源。',
         `<div class="checks">${SOURCES.map(([k, l, d]) => `<label class="check"><input type="checkbox" data-src="${k}" ${s?.sources?.[k] !== false ? 'checked' : ''}><span><b>${l}</b><small>${d}</small></span></label>`).join('')}</div>`)}
       ${row('Reddit 子版块', '每行一个，不带 r/。', `<textarea rows="3" data-f="subreddits">${escapeHtml((s?.subreddits || []).join('\n'))}</textarea>`)}
-      ${row('X 账号', '你自己的 X 用户名，配置 X_BEARER_TOKEN 后可一键同步粉丝和近期帖子数据。', `<input data-f="x_handle" value="${escapeHtml(s?.x_handle || '')}" placeholder="your_handle">`)}
+      ${row('X 账号', '你自己的 X 用户名，配置 X_BEARER_TOKEN 后可一键同步粉丝和近期帖子数据。', `<input data-f="x_handle" value="${escapeHtml(s?.x_handle || '')}" placeholder="your_handle"><div class="inline"><button class="btn sm" data-act="sync-x" ${st.status?.x_api ? '' : 'disabled'}>同步 X</button>${st.status?.x_api ? '' : '<span class="kv">未配置 X_BEARER_TOKEN</span>'}</div>`)}
       <div class="panel-foot"><button class="btn sm primary" data-act="save" ${s ? '' : 'disabled'}>保存</button></div>
     </div>
     <div class="panel">
       <div class="panel-title">平台账号</div>
-      <div class="section">${accountsBlock()}</div>
+      <div class="section" data-accounts>${accountsBlock()}</div>
     </div>
     <div class="panel">
       <div class="panel-title">服务状态</div>
@@ -108,6 +108,14 @@ export function render(root, ctx) {
       const acc = li && st.accounts.find((a) => a.id === li.dataset.id);
       const lines = (sel) => $(sel, root).value.split(/[\n,，]/).map((v) => v.trim()).filter(Boolean);
       try {
+        if (act === 'sync-x') {
+          const handle = $('[data-f=x_handle]', root).value.trim();
+          if (!handle) return toast('请先填写 X 用户名');
+          toast(await syncX(e.target, handle));
+          st.settings = await api('settings', { method: 'POST', body: { x_handle: handle } });
+          st.accounts = (await api('accounts')).items;
+          $('[data-accounts]', root).innerHTML = accountsBlock();
+        }
         if (act === 'save') {
           const sources = Object.fromEntries([...root.querySelectorAll('[data-src]')].map((c) => [c.dataset.src, c.checked]));
           st.settings = await api('settings', { method: 'POST', body: { keywords: lines('[data-f=keywords]'), subreddits: lines('[data-f=subreddits]').map((v) => v.replace(/^r\//, '')), sources, x_handle: $('[data-f=x_handle]', root).value } });
