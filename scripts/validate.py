@@ -82,7 +82,7 @@ def validate_links() -> list[str]:
     errors: list[str] = []
     for path in ROOT.rglob("*.md"):
         relative_parts = path.relative_to(ROOT).parts
-        if any(part.startswith(".") or part == "__pycache__" for part in relative_parts):
+        if any(part.startswith(".") or part in {"__pycache__", "node_modules"} for part in relative_parts):
             continue
         text = path.read_text(encoding="utf-8")
         text = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
